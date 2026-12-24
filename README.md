@@ -4,8 +4,9 @@
 
 ## 下载
 
-- **便携版单文件**：[飞火流星.exe](飞火流星.exe)（约 5.5 MB，直接运行；需管理员权限加载内置 WinRing0 驱动）
-- **安装包**：[FeiHuoLiuXing_Setup_0.2.01.exe](FanControlFlatRust/dist/FeiHuoLiuXing_Setup_0.2.01.exe)（约 5.9 MB，支持静默安装 / 覆盖更新 / 卸载）
+- **推荐：GitHub Release 下载页**：https://github.com/zuochamo/feihuoliuxing/releases
+- **便携版单文件**：[FeiHuoLiuXing_Portable.exe](https://github.com/zuochamo/feihuoliuxing/releases/download/v0.2.01/FeiHuoLiuXing_Portable.exe)（约 5.5 MB，直接运行；需管理员权限加载内置 WinRing0 驱动）
+- **安装包**：[FeiHuoLiuXing_Setup_0.2.01.exe](https://github.com/zuochamo/feihuoliuxing/releases/download/v0.2.01/FeiHuoLiuXing_Setup_0.2.01.exe)（约 5.9 MB，支持静默安装 / 覆盖更新 / 卸载）
 
 > 当前版本：`0.2.01` · Windows 10/11 x64 · 免费使用。硬件监控与风扇控制需要管理员权限。
 
