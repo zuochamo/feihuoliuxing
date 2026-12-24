@@ -1,0 +1,24 @@
+# 忽略编译产物与临时文件
+FanControlFlatRust/target/
+**/target/
+*.pdb
+*.dmp
+
+# 忽略抖音视频制作产物（与本仓库软件发布无关）
+douyin_video/
+
+# 忽略 Agent 工作目录与截图缓存
+.dieyun/
+.screenshots/
+
+# 忽略运行期释放的驱动文件
+/R0FeiHuoLiuXing.sys
+
+# 忽略其他零散 DLL
+/D3DCompiler_47_cor3.dll
+/libMonoPosixHelper.dll
+/MonoPosixHelper.dll
+/PenImc_cor3.dll
+/PresentationNative_cor3.dll
+/vcruntime140_cor3.dll
+/wpfgfx_cor3.dll

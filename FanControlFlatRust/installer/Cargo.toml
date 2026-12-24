@@ -1,0 +1,16 @@
+[package]
+name = "FeiHuoLiuXingSetup"
+version = "0.2.1"
+edition = "2021"
+build = "build.rs"
+
+[[bin]]
+name = "FeiHuoLiuXingSetup"
+path = "src/main.rs"
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"

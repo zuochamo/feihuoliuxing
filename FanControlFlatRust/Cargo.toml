@@ -1,0 +1,39 @@
+[package]
+name = "FeiHuoLiuXing"
+version = "0.2.1"
+edition = "2021"
+
+[[bin]]
+name = "FeiHuoLiuXing"
+path = "src/main.rs"
+
+[dependencies]
+eframe = { version = "=0.31.1", default-features = false, features = ["default_fonts", "glow"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "bmp"] }
+raw-window-handle = "0.6"
+winapi = { version = "0.3.9", features = [
+    "basetsd",
+    "d3d11",
+    "d3dcommon",
+    "dxgi",
+    "dxgiformat",
+    "dxgitype",
+    "guiddef",
+    "minwindef",
+    "std",
+    "unknwnbase",
+    "windef",
+    "winnt",
+] }
+
+[target.'cfg(target_env = "gnu")'.dependencies]
+winapi-x86_64-pc-windows-gnu = "0.4.0"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"
