@@ -2609,16 +2609,21 @@ impl App {
         self.start_installed_scan();
     }
 
+    fn update_source(&self) -> String {
+        update::effective_source(&self.cfg.UpdateSource)
+    }
+
     fn start_update_check(&mut self) {
         if self.update_rx.is_some() {
             return;
         }
+        let source = self.update_source();
         let (tx, rx) = std::sync::mpsc::channel();
         self.update_rx = Some(rx);
         self.update_busy = Some("正在检查更新…".to_string());
         self.update_notice = None;
         std::thread::spawn(move || {
-            let res = update::check(update::UPDATE_SOURCE);
+            let res = update::check(&source);
             let _ = tx.send(UpdateEvent::Checked(res));
         });
     }
@@ -5009,6 +5014,8 @@ impl App {
 
         let mut check_update = false;
         let mut run_update = false;
+        let mut source_changed = false;
+        let mut source_reset = false;
         settings_card(ui, &p, |ui| {
             ui.horizontal(|ui| {
                 ui.label(RichText::new("软件更新").font(bold(13.5)).color(p.text));
@@ -5020,14 +5027,56 @@ impl App {
                 );
             });
             ui.add_space(4.0);
-            ui.add(
-                egui::Label::new(
-                    RichText::new(format!("更新源：{}", update::UPDATE_SOURCE))
-                        .font(reg(11.5))
-                        .color(p.text_secondary),
-                )
-                .wrap(),
+            ui.label(
+                RichText::new("更新源路径（留空使用默认路径，支持本地目录或 UNC 共享路径）")
+                    .font(reg(11.5))
+                    .color(p.text_secondary),
             );
+            ui.add_space(4.0);
+            let field_w = (ui.available_width() - 4.0).clamp(240.0, 560.0);
+            let edit = Frame::new()
+                .fill(p.surface_alt)
+                .stroke(Stroke::new(1.0, p.border_soft))
+                .corner_radius(CornerRadius::same(4))
+                .inner_margin(Margin {
+                    left: 10,
+                    right: 10,
+                    top: 5,
+                    bottom: 5,
+                })
+                .show(ui, |ui| {
+                    ui.add(
+                        TextEdit::singleline(&mut self.cfg.UpdateSource)
+                            .frame(false)
+                            .font(reg(12.0))
+                            .text_color(p.text)
+                            .hint_text(
+                                RichText::new(update::UPDATE_SOURCE)
+                                    .font(reg(12.0))
+                                    .color(p.text_muted),
+                            )
+                            .desired_width(field_w),
+                    )
+                });
+            if edit.inner.changed() {
+                source_changed = true;
+            }
+            ui.add_space(4.0);
+            ui.horizontal(|ui| {
+                ui.label(
+                    RichText::new(format!(
+                        "当前生效：{}",
+                        update::effective_source(&self.cfg.UpdateSource)
+                    ))
+                    .font(reg(11.5))
+                    .color(p.text_secondary),
+                );
+                if !self.cfg.UpdateSource.trim().is_empty()
+                    && flat_button(ui, "恢复默认", None, &p).clicked()
+                {
+                    source_reset = true;
+                }
+            });
             if let Some(info) = self.update_info.clone() {
                 ui.add_space(8.0);
                 ui.label(
@@ -5088,6 +5137,15 @@ impl App {
             });
         });
         ui.add_space(12.0);
+        if source_reset {
+            self.cfg.UpdateSource.clear();
+            source_changed = true;
+        }
+        if source_changed {
+            self.update_info = None;
+            self.update_notice = None;
+            self.mark_dirty();
+        }
         if check_update {
             self.start_update_check();
         }
@@ -5265,7 +5323,7 @@ impl App {
                 .unwrap_or_else(|_| "未知".to_string())
         );
         let _ = writeln!(out, "配置文件: {}", config::config_path().display());
-        let _ = writeln!(out, "更新源: {}", update::UPDATE_SOURCE);
+        let _ = writeln!(out, "更新源: {}", self.update_source());
         let _ = writeln!(out, "\n== InitStatus ==\n{:#?}", self.init);
         let _ = writeln!(
             out,
@@ -5309,6 +5367,7 @@ impl App {
             .map(|p| p.to_string_lossy().to_string())
             .unwrap_or_else(|_| "未知".to_string());
         let config_path = config::config_path().to_string_lossy().to_string();
+        let update_source_text = self.update_source();
 
         settings_card(ui, &p, |ui| {
             ui.label(RichText::new("运行状态").font(bold(13.5)).color(p.text));
@@ -5319,7 +5378,7 @@ impl App {
                 ("程序路径", exe_path.clone()),
                 ("配置文件", config_path.clone()),
                 ("采样周期", format!("{} ms", self.cfg.RefreshMs)),
-                ("更新源", update::UPDATE_SOURCE.to_string()),
+                ("更新源", update_source_text.clone()),
                 (
                     "管理员权限",
                     if self.is_elevated() { "是" } else { "否" }.to_string(),

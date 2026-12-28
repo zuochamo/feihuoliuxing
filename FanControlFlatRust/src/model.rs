@@ -87,6 +87,8 @@ pub struct AppConfig {
     pub MinimizeToTray: bool,
     #[serde(default)]
     pub DeveloperMode: bool,
+    #[serde(default)]
+    pub UpdateSource: String,
 }
 
 impl Default for AppConfig {
@@ -100,6 +102,7 @@ impl Default for AppConfig {
             GlassOpacity: default_glass(),
             MinimizeToTray: default_minimize_to_tray(),
             DeveloperMode: false,
+            UpdateSource: String::new(),
         }
     }
 }

@@ -43,6 +43,7 @@ fn normalize(mut cfg: AppConfig) -> AppConfig {
     for f in &mut cfg.Fans {
         normalize_fan(f);
     }
+    cfg.UpdateSource = cfg.UpdateSource.trim().to_string();
     cfg
 }
 
