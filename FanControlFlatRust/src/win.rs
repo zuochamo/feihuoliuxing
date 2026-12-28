@@ -131,6 +131,10 @@ pub fn sleep_ms(ms: u32) {
     }
 }
 
+pub fn uptime_secs() -> u64 {
+    unsafe { GetTickCount64() / 1000 }
+}
+
 #[link(name = "advapi32")]
 extern "system" {
     pub fn OpenSCManagerW(machine: *const u16, database: *const u16, access: u32) -> Handle;

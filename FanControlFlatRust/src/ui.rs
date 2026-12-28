@@ -1161,73 +1161,334 @@ impl App {
             .as_ref()
             .map(|s| s.devices.clone())
             .unwrap_or_default();
-        let rows = [
+        let cpuz = self.cpuz.clone();
+        let gpuz = self.gpuz.clone();
+        let disks = self.disks.clone();
+
+        let dash = |s: &str| -> String {
+            let t = s.trim();
+            if t.is_empty() || t == "—" {
+                "—".to_string()
+            } else {
+                t.to_string()
+            }
+        };
+
+        // ---- 硬件概览：核心规格 + 实时运行状态 ----
+        let cpu_name = cpuz
+            .as_ref()
+            .map(|c| c.cpu.name.trim().to_string())
+            .filter(|s| !s.is_empty() && s != "—")
+            .unwrap_or_else(|| "未知处理器".to_string());
+        let cores_threads = match cpuz.as_ref() {
+            Some(c) if c.cpu.cores > 0 && c.cpu.threads > 0 => {
+                format!("{} 核 / {} 线程", c.cpu.cores, c.cpu.threads)
+            }
+            _ => self.sysinfo.logical_processors.clone(),
+        };
+        let board = cpuz
+            .as_ref()
+            .map(|c| {
+                let m = &c.mainboard;
+                let parts: Vec<&str> = [m.manufacturer.trim(), m.product.trim()]
+                    .into_iter()
+                    .filter(|s| !s.is_empty() && *s != "—")
+                    .collect();
+                if parts.is_empty() {
+                    "—".to_string()
+                } else {
+                    parts.join(" ")
+                }
+            })
+            .unwrap_or_else(|| "—".to_string());
+        let chipset = cpuz
+            .as_ref()
+            .map(|c| dash(&c.mainboard.chipset))
+            .unwrap_or_else(|| "—".to_string());
+        let bios_version = cpuz
+            .as_ref()
+            .map(|c| {
+                let m = &c.mainboard;
+                let brand = dash(&m.bios_brand);
+                let ver = dash(&m.bios_version);
+                match (brand.as_str(), ver.as_str()) {
+                    ("—", "—") => "—".to_string(),
+                    ("—", v) => v.to_string(),
+                    (b, "—") => b.to_string(),
+                    (b, v) => format!("{} {}", b, v),
+                }
+            })
+            .unwrap_or_else(|| "—".to_string());
+        let bios_date = cpuz
+            .as_ref()
+            .map(|c| dash(&c.mainboard.bios_date))
+            .unwrap_or_else(|| "—".to_string());
+        let mem_text = match cpuz.as_ref() {
+            Some(c) => {
+                let m = &c.memory;
+                let cap = if self.sysinfo.total_memory.trim().is_empty()
+                    || self.sysinfo.total_memory == "未知"
+                {
+                    dash(&m.total)
+                } else {
+                    self.sysinfo.total_memory.trim().to_string()
+                };
+                let mut parts: Vec<String> = Vec::new();
+                if !cap.is_empty() && cap != "—" && cap != "未知" {
+                    parts.push(cap);
+                }
+                let kind = dash(&m.kind);
+                if kind != "—" {
+                    parts.push(kind);
+                }
+                let channels = dash(&m.channels);
+                if channels != "—" {
+                    parts.push(channels);
+                }
+                if parts.is_empty() {
+                    "—".to_string()
+                } else {
+                    parts.join(" · ")
+                }
+            }
+            None => dash(&self.sysinfo.total_memory),
+        };
+        let mem_freq = cpuz
+            .as_ref()
+            .map(|c| dash(&c.memory.dram_freq))
+            .unwrap_or_else(|| "—".to_string());
+        let mem_slots = cpuz
+            .as_ref()
+            .map(|c| dash(&c.memory.slots))
+            .unwrap_or_else(|| "—".to_string());
+        let mem_usage = self
+            .snapshot
+            .as_ref()
+            .and_then(|s| s.devices.iter().find(|d| d.group == "内存"))
+            .and_then(|d| {
+                d.key_readings
+                    .iter()
+                    .find(|(k, _)| k == "Memory")
+                    .map(|(_, v)| v.clone())
+            })
+            .unwrap_or_else(|| "—".to_string());
+        let gpu_name = gpuz
+            .as_ref()
+            .map(|g| g.info.name.trim().to_string())
+            .filter(|s| !s.is_empty() && s != "—" && s != "未检测到显卡")
+            .or_else(|| {
+                cpuz.as_ref()
+                    .map(|c| c.graphics.name.trim().to_string())
+                    .filter(|s| !s.is_empty() && s != "—" && s != "未检测到显卡")
+            })
+            .unwrap_or_else(|| "未检测到显卡".to_string());
+        let vram = gpuz
+            .as_ref()
+            .map(|g| dash(&g.info.memory_size))
+            .filter(|s| s != "—")
+            .or_else(|| cpuz.as_ref().map(|c| dash(&c.graphics.vram)).filter(|s| s != "—"))
+            .unwrap_or_else(|| "—".to_string());
+        let gpu_driver = cpuz
+            .as_ref()
+            .map(|c| dash(&c.graphics.driver_version))
+            .filter(|s| s != "—")
+            .or_else(|| gpuz.as_ref().map(|g| dash(&g.info.driver_version)).filter(|s| s != "—"))
+            .unwrap_or_else(|| "—".to_string());
+
+        let live = self.snapshot.as_ref().and_then(|s| s.live_cpu.as_ref());
+        let cpu_freq = live
+            .and_then(|l| l.core_speed_mhz)
+            .map(fmt_freq_mhz)
+            .unwrap_or_else(|| "—".to_string());
+        let cpu_volt = live
+            .and_then(|l| l.voltage)
+            .map(|v| format!("{:.3} V", v))
+            .unwrap_or_else(|| "—".to_string());
+        let cpu_temp = self
+            .snapshot
+            .as_ref()
+            .and_then(|s| max_temp_in_group(s, "CPU"))
+            .map(fmt_temp)
+            .unwrap_or_else(|| "—".to_string());
+        let gpu_temp = self
+            .snapshot
+            .as_ref()
+            .and_then(|s| max_temp_in_group(s, "GPU"))
+            .map(fmt_temp)
+            .unwrap_or_else(|| "—".to_string());
+        let disk_temp = disks
+            .as_ref()
+            .and_then(|list| {
+                list.iter()
+                    .filter_map(|d| d.temperature)
+                    .filter(|t| *t > 0.0 && *t < 100.0)
+                    .fold(None, |acc: Option<f32>, t| {
+                        Some(acc.map(|a| a.max(t)).unwrap_or(t))
+                    })
+            })
+            .or_else(|| self.snapshot.as_ref().and_then(|s| max_temp_in_group(s, "存储")))
+            .map(fmt_temp)
+            .unwrap_or_else(|| "—".to_string());
+        let max_fan = self
+            .snapshot
+            .as_ref()
+            .and_then(max_fan_rpm)
+            .map(|v| format!("{:.0} RPM", v))
+            .unwrap_or_else(|| "—".to_string());
+
+        let overview_rows: Vec<(&str, String)> = vec![
+            ("处理器", cpu_name),
+            ("核心 / 线程", cores_threads),
+            ("当前频率", cpu_freq),
+            ("核心电压", cpu_volt),
+            ("主板", board),
+            ("芯片组", chipset),
+            ("BIOS 版本", bios_version),
+            ("BIOS 日期", bios_date),
+            ("内存", mem_text),
+            ("内存频率", mem_freq),
+            ("内存插槽", mem_slots),
+            ("内存使用率", mem_usage),
+            ("显卡", gpu_name),
+            ("显存容量", vram),
+            ("显卡驱动", gpu_driver),
+            ("CPU 温度", cpu_temp),
+            ("显卡温度", gpu_temp),
+            ("硬盘温度", disk_temp),
+            ("最高风扇转速", max_fan),
+        ];
+        settings_card(ui, &p, |ui| {
+            ui.horizontal(|ui| {
+                ui.label(RichText::new("硬件概览").font(bold(13.5)).color(p.text));
+                ui.add_space(6.0);
+                ui.label(RichText::new("核心规格与实时运行状态").font(reg(11.5)).color(p.text_muted));
+            });
+            ui.add_space(8.0);
+            if ui.available_width() >= 900.0 {
+                info_grid(ui, &p, &overview_rows, 2, 112.0);
+            } else {
+                info_rows(ui, &p, &overview_rows);
+            }
+        });
+        ui.add_space(12.0);
+
+        // ---- 存储设备 ----
+        settings_card(ui, &p, |ui| {
+            ui.horizontal(|ui| {
+                ui.label(RichText::new("存储设备").font(bold(13.5)).color(p.text));
+                ui.add_space(6.0);
+                let note = match &disks {
+                    Some(list) if !list.is_empty() => {
+                        format!("共 {} 块硬盘 · 型号 / 容量 / 健康状态 / 温度", list.len())
+                    }
+                    _ => "硬盘型号、容量、健康状态与温度".to_string(),
+                };
+                ui.label(RichText::new(note).font(reg(11.5)).color(p.text_muted));
+            });
+            ui.add_space(8.0);
+            match &disks {
+                Some(list) if !list.is_empty() => {
+                    let labels: Vec<String> =
+                        (0..list.len()).map(|i| format!("磁盘 {}", i)).collect();
+                    let values: Vec<String> = list.iter().map(fmt_disk_summary).collect();
+                    let rows: Vec<(&str, String)> = labels
+                        .iter()
+                        .zip(values.into_iter())
+                        .map(|(l, v)| (l.as_str(), v))
+                        .collect();
+                    info_rows(ui, &p, &rows);
+                }
+                Some(_) => {
+                    ui.label(
+                        RichText::new("未检测到硬盘设备。")
+                            .font(reg(12.0))
+                            .color(p.text_secondary),
+                    );
+                }
+                None => {
+                    ui.label(
+                        RichText::new("正在读取硬盘信息…")
+                            .font(reg(12.0))
+                            .color(p.text_secondary),
+                    );
+                }
+            }
+        });
+        ui.add_space(12.0);
+
+        // ---- 系统信息 + 硬件设备 ----
+        let rows: Vec<(&str, String)> = vec![
             ("计算机名", self.sysinfo.computer_name.clone()),
             ("操作系统", self.sysinfo.os.clone()),
             ("系统架构", self.sysinfo.architecture.clone()),
             ("逻辑处理器", self.sysinfo.logical_processors.clone()),
             ("物理内存", self.sysinfo.total_memory.clone()),
-            ("运行时", self.sysinfo.runtime.clone()),
+            ("系统运行时间", fmt_uptime(win::uptime_secs())),
+            ("程序运行时", self.sysinfo.runtime.clone()),
         ];
 
-        Frame::new()
-            .fill(p.surface)
-            .stroke(Stroke::new(1.0, p.border_soft))
-            .corner_radius(CornerRadius::same(4))
-            .inner_margin(Margin { left: 18, right: 18, top: 16, bottom: 16 })
-            .show(ui, |ui| {
-                let w = ui.available_width();
-                ui.set_width(w);
-                ui.label(RichText::new("系统信息").font(bold(13.5)).color(p.text));
-                ui.add_space(10.0);
-                if w >= 900.0 {
-                    info_grid(ui, &p, &rows, 2, 112.0);
-                } else {
-                    info_rows(ui, &p, &rows);
-                }
+        settings_card(ui, &p, |ui| {
+            let w = ui.available_width();
+            ui.label(RichText::new("系统信息").font(bold(13.5)).color(p.text));
+            ui.add_space(8.0);
+            if w >= 900.0 {
+                info_grid(ui, &p, &rows, 2, 112.0);
+            } else {
+                info_rows(ui, &p, &rows);
+            }
 
-                ui.add_space(14.0);
-                let (line_rect, _) = ui.allocate_exact_size(Vec2::new(w, 1.0), Sense::hover());
-                ui.painter().rect_filled(line_rect, 0, p.border_soft);
-                ui.add_space(14.0);
+            ui.add_space(14.0);
+            let (line_rect, _) = ui.allocate_exact_size(Vec2::new(w, 1.0), Sense::hover());
+            ui.painter().rect_filled(line_rect, 0, p.border_soft);
+            ui.add_space(14.0);
 
-                ui.horizontal(|ui| {
-                    ui.label(RichText::new("硬件设备").font(bold(13.5)).color(p.text));
-                    ui.add_space(6.0);
-                    ui.label(RichText::new("由内置纯 Rust 硬件引擎识别").font(reg(11.5)).color(p.text_muted));
-                });
-                ui.add_space(10.0);
-
-                if devices.is_empty() {
-                    ui.label(RichText::new("尚未枚举到硬件设备。").font(reg(12.0)).color(p.text_secondary));
-                } else {
-                    let cols = if w >= 900.0 { 2 } else { 1 };
-                    let gap = 28.0;
-                    let cell_w = ((w - gap * (cols - 1) as f32) / cols as f32).floor().max(240.0);
-                    for (row_idx, chunk) in devices.chunks(cols).enumerate() {
-                        if row_idx > 0 {
-                            ui.add_space(12.0);
-                            let (line_rect, _) =
-                                ui.allocate_exact_size(Vec2::new(w, 1.0), Sense::hover());
-                            ui.painter().rect_filled(line_rect, 0, p.border_soft);
-                            ui.add_space(12.0);
-                        }
-                        ui.horizontal_top(|ui| {
-                            ui.spacing_mut().item_spacing = Vec2::new(gap, 0.0);
-                            for d in chunk {
-                                ui.allocate_ui_with_layout(
-                                    Vec2::new(cell_w, 0.0),
-                                    Layout::top_down(Align::Min),
-                                    |ui| {
-                                        ui.set_width(cell_w);
-                                        render_device_section(ui, d, &p, cell_w);
-                                    },
-                                );
-                            }
-                        });
-                    }
-                }
+            ui.horizontal(|ui| {
+                ui.label(RichText::new("硬件设备").font(bold(13.5)).color(p.text));
+                ui.add_space(6.0);
+                ui.label(
+                    RichText::new("由内置纯 Rust 硬件引擎识别 · 显示关键传感器读数")
+                        .font(reg(11.5))
+                        .color(p.text_muted),
+                );
             });
+            ui.add_space(10.0);
+
+            if devices.is_empty() {
+                ui.label(
+                    RichText::new("尚未枚举到硬件设备。")
+                        .font(reg(12.0))
+                        .color(p.text_secondary),
+                );
+            } else {
+                let cols = if w >= 900.0 { 2 } else { 1 };
+                let gap = 28.0;
+                let cell_w = ((w - gap * (cols - 1) as f32) / cols as f32)
+                    .floor()
+                    .max(240.0);
+                for (row_idx, chunk) in devices.chunks(cols).enumerate() {
+                    if row_idx > 0 {
+                        ui.add_space(12.0);
+                        let (line_rect, _) =
+                            ui.allocate_exact_size(Vec2::new(w, 1.0), Sense::hover());
+                        ui.painter().rect_filled(line_rect, 0, p.border_soft);
+                        ui.add_space(12.0);
+                    }
+                    ui.horizontal_top(|ui| {
+                        ui.spacing_mut().item_spacing = Vec2::new(gap, 0.0);
+                        for d in chunk {
+                            ui.allocate_ui_with_layout(
+                                Vec2::new(cell_w, 0.0),
+                                Layout::top_down(Align::Min),
+                                |ui| {
+                                    ui.set_width(cell_w);
+                                    render_device_section(ui, d, &p, cell_w);
+                                },
+                            );
+                        }
+                    });
+                }
+            }
+        });
     }
 
     // ======================= CPU-Z style hardware parameters page =======================
@@ -6894,9 +7155,133 @@ fn render_device_section(ui: &mut Ui, d: &DeviceInfo, p: &Palette, width: f32) {
             ui.label(RichText::new(ident).font(reg(10.0)).color(p.text_muted));
         });
     });
-    ui.add_space(3.0);
+    ui.add_space(2.0);
     let name = elide(ui, &d.name, bold(15.0), width);
     ui.label(RichText::new(name).font(bold(15.0)).color(p.text));
+    if !d.summary.is_empty() {
+        ui.add_space(6.0);
+        ui.horizontal_wrapped(|ui| {
+            ui.spacing_mut().item_spacing = Vec2::new(6.0, 4.0);
+            for (label, count) in &d.summary {
+                Frame::new()
+                    .fill(p.surface_alt)
+                    .stroke(Stroke::new(1.0, p.border_soft))
+                    .corner_radius(CornerRadius::same(3))
+                    .inner_margin(Margin {
+                        left: 6,
+                        right: 6,
+                        top: 2,
+                        bottom: 2,
+                    })
+                    .show(ui, |ui| {
+                        ui.label(
+                            RichText::new(format!("{} {}", label, count))
+                                .font(reg(10.5))
+                                .color(p.text_secondary),
+                        );
+                    });
+            }
+        });
+    }
+    if !d.key_readings.is_empty() {
+        ui.add_space(6.0);
+        let label_w = (width * 0.56).clamp(90.0, 240.0);
+        for (label, value) in &d.key_readings {
+            ui.horizontal(|ui| {
+                let shown = elide(ui, label, reg(11.5), label_w);
+                ui.label(RichText::new(shown).font(reg(11.5)).color(p.text_secondary));
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    ui.add_space(2.0);
+                    ui.label(RichText::new(value).font(bold(11.5)).color(p.text));
+                });
+            });
+        }
+        if d.extra_count > 0 {
+            ui.add_space(2.0);
+            ui.label(
+                RichText::new(format!("另有 {} 项传感器数据", d.extra_count))
+                    .font(reg(10.5))
+                    .color(p.text_muted),
+            );
+        }
+    }
+}
+
+fn fmt_temp(v: f32) -> String {
+    format!("{:.1} °C", v)
+}
+
+fn fmt_freq_mhz(v: f32) -> String {
+    if v >= 1000.0 {
+        format!("{:.2} GHz", v / 1000.0)
+    } else {
+        format!("{:.0} MHz", v)
+    }
+}
+
+fn fmt_uptime(secs: u64) -> String {
+    let days = secs / 86_400;
+    let hours = (secs % 86_400) / 3_600;
+    let mins = (secs % 3_600) / 60;
+    if days > 0 {
+        format!("{} 天 {} 小时 {} 分钟", days, hours, mins)
+    } else if hours > 0 {
+        format!("{} 小时 {} 分钟", hours, mins)
+    } else {
+        format!("{} 分钟", mins)
+    }
+}
+
+fn max_temp_in_group(s: &Snapshot, group: &str) -> Option<f32> {
+    s.temps
+        .iter()
+        .filter(|t| t.group == group)
+        .filter_map(|t| t.value)
+        .filter(|v| *v > 0.0 && *v < 150.0)
+        .fold(None, |acc: Option<f32>, v| {
+            Some(acc.map(|a| a.max(v)).unwrap_or(v))
+        })
+}
+
+fn max_fan_rpm(s: &Snapshot) -> Option<f32> {
+    s.fans
+        .iter()
+        .filter_map(|f| f.value)
+        .filter(|v| *v > 0.0 && *v < 20_000.0)
+        .fold(None, |acc: Option<f32>, v| {
+            Some(acc.map(|a| a.max(v)).unwrap_or(v))
+        })
+}
+
+fn fmt_disk_summary(d: &DiskInfo) -> String {
+    let mut parts: Vec<String> = Vec::new();
+    let model = d.model.trim();
+    if !model.is_empty() {
+        parts.push(model.to_string());
+    }
+    if d.size_bytes > 0 {
+        parts.push(fmt_bytes(d.size_bytes));
+    }
+    let bus = d.bus.trim();
+    if !bus.is_empty() {
+        parts.push(bus.to_string());
+    }
+    let media = d.media.trim();
+    if !media.is_empty() {
+        parts.push(media.to_string());
+    }
+    let letters = d.letters.trim();
+    if !letters.is_empty() {
+        parts.push(format!("盘符 {}", letters));
+    }
+    parts.push(format!("健康 {}", d.health.label()));
+    if let Some(t) = d.temperature {
+        parts.push(fmt_temp(t));
+    }
+    if let Some(l) = d.life_percent {
+        parts.push(format!("剩余寿命 {:.0}%", l));
+    }
+    parts.join(" · ")
 }
 
 fn curve_editor(ui: &mut Ui, fan: &mut FanConfig, state: &mut CurveState, live_temp: Option<f32>, p: &Palette, changed: &mut bool) {
