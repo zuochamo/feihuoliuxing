@@ -1,12 +1,13 @@
 use crate::uninstall::InstalledApp;
 use crate::win;
 use serde::Deserialize;
+use std::collections::HashMap;
 use std::io::Read;
 use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::mpsc::{self, Sender};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 const STORE_JSON: &str = include_str!("../resources/store.json");
@@ -47,6 +48,20 @@ pub enum StoreEvent {
     },
 }
 
+#[derive(Clone, Debug)]
+pub struct UpgradeInfo {
+    pub current: String,
+    pub available: String,
+}
+
+pub struct UpgradeCheck {
+    pub winget_available: bool,
+    /// 以小写 winget ID 为键的可用更新信息。
+    pub upgrades: HashMap<String, UpgradeInfo>,
+    /// winget 执行失败时的错误描述。
+    pub error: Option<String>,
+}
+
 pub fn catalog() -> Vec<StoreApp> {
     serde_json::from_str(STORE_JSON).unwrap_or_default()
 }
@@ -59,6 +74,8 @@ pub fn categories() -> Vec<&'static str> {
         "影音播放",
         "社交通讯",
         "办公效率",
+        "图形图像",
+        "网络工具",
         "系统工具",
         "开发工具",
     ]
@@ -175,8 +192,9 @@ fn install_with_winget(winget: &Path, app: &StoreApp, tx: &Sender<StoreEvent>) -
         text: format!("正在通过 winget 安装 {}…", app.name),
         progress: None,
     });
-    let output = Command::new(winget)
-        .args([
+    let (code, output) = run_winget(
+        winget,
+        &[
             "install",
             "--id",
             app.winget.trim(),
@@ -185,22 +203,254 @@ fn install_with_winget(winget: &Path, app: &StoreApp, tx: &Sender<StoreEvent>) -
             "--accept-package-agreements",
             "--accept-source-agreements",
             "--disable-interactivity",
-        ])
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .creation_flags(CREATE_NO_WINDOW)
-        .output()
-        .map_err(|e| format!("无法启动 winget：{}", e))?;
-    let code = output.status.code().unwrap_or(-1);
-    if output.status.success() || code == 3010 || code == 1641 {
+        ],
+        Duration::from_secs(1800),
+    )?;
+    if code == 0 || code == 3010 || code == 1641 {
         return Ok(format!("{} 已通过 winget 安装完成", app.name));
     }
-    let detail = String::from_utf8_lossy(&output.stderr).trim().lines().last().unwrap_or("").to_string();
+    let detail = last_non_empty_line(&output);
     if detail.is_empty() {
         Err(format!("winget 安装 {} 失败（退出码 {}）", app.name, code))
     } else {
         Err(format!("winget 安装 {} 失败（退出码 {}）：{}", app.name, code, detail))
+    }
+}
+
+fn last_non_empty_line(text: &str) -> String {
+    text.lines()
+        .rev()
+        .map(|l| l.trim())
+        .find(|l| !l.is_empty())
+        .unwrap_or("")
+        .to_string()
+}
+
+fn run_winget(winget: &Path, args: &[&str], timeout: Duration) -> Result<(i32, String), String> {
+    let mut child = Command::new(winget)
+        .args(args)
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .creation_flags(CREATE_NO_WINDOW)
+        .spawn()
+        .map_err(|e| format!("无法启动 winget：{}", e))?;
+    // 异步读取 stdout/stderr，避免管道写满导致 winget 阻塞；同时轮询退出状态以支持超时。
+    let stdout_pipe = child.stdout.take();
+    let stderr_pipe = child.stderr.take();
+    let stdout_reader = std::thread::spawn(move || {
+        let mut buf = Vec::new();
+        if let Some(mut pipe) = stdout_pipe {
+            let _ = pipe.read_to_end(&mut buf);
+        }
+        buf
+    });
+    let stderr_reader = std::thread::spawn(move || {
+        let mut buf = Vec::new();
+        if let Some(mut pipe) = stderr_pipe {
+            let _ = pipe.read_to_end(&mut buf);
+        }
+        buf
+    });
+    let start = Instant::now();
+    let status = loop {
+        match child.try_wait() {
+            Ok(Some(status)) => break Some(status),
+            Ok(None) => {
+                if start.elapsed() >= timeout {
+                    let _ = child.kill();
+                    let _ = child.wait();
+                    break None;
+                }
+                std::thread::sleep(Duration::from_millis(120));
+            }
+            Err(e) => {
+                let _ = child.kill();
+                return Err(format!("等待 winget 进程失败：{}", e));
+            }
+        }
+    };
+    let stdout = stdout_reader.join().unwrap_or_default();
+    let stderr = stderr_reader.join().unwrap_or_default();
+    let Some(status) = status else {
+        return Err("winget 执行超时".to_string());
+    };
+    let mut combined = String::from_utf8_lossy(&stdout).to_string();
+    let err_text = String::from_utf8_lossy(&stderr);
+    if !err_text.trim().is_empty() {
+        if !combined.is_empty() && !combined.ends_with('\n') {
+            combined.push('\n');
+        }
+        combined.push_str(&err_text);
+    }
+    Ok((status.code().unwrap_or(-1), combined))
+}
+
+pub fn check_upgrades(ids: Vec<String>) -> UpgradeCheck {
+    let mut wanted: Vec<String> = ids
+        .iter()
+        .map(|s| s.trim().to_lowercase())
+        .filter(|s| !s.is_empty())
+        .collect();
+    wanted.sort();
+    wanted.dedup();
+    let Some(winget) = resolve_winget() else {
+        return UpgradeCheck {
+            winget_available: false,
+            upgrades: HashMap::new(),
+            error: None,
+        };
+    };
+    if wanted.is_empty() {
+        return UpgradeCheck {
+            winget_available: true,
+            upgrades: HashMap::new(),
+            error: None,
+        };
+    }
+    match run_winget(
+        &winget,
+        &["upgrade", "--accept-source-agreements", "--disable-interactivity"],
+        Duration::from_secs(120),
+    ) {
+        Ok((_, output)) => UpgradeCheck {
+            winget_available: true,
+            upgrades: parse_upgrade_output(&output, &wanted),
+            error: None,
+        },
+        Err(e) => UpgradeCheck {
+            winget_available: true,
+            upgrades: HashMap::new(),
+            error: Some(e),
+        },
+    }
+}
+
+fn strip_ansi(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    let mut chars = s.chars().peekable();
+    while let Some(c) = chars.next() {
+        if c == '\u{1b}' {
+            if chars.peek() == Some(&'[') {
+                chars.next();
+                for ch in chars.by_ref() {
+                    if ('@'..='~').contains(&ch) {
+                        break;
+                    }
+                }
+            }
+            continue;
+        }
+        out.push(c);
+    }
+    out
+}
+
+fn match_winget_id(token: &str, wanted: &[String]) -> Option<String> {
+    let low = token.to_lowercase();
+    if let Some(w) = wanted.iter().find(|w| **w == low) {
+        return Some(w.clone());
+    }
+    // winget 输出列宽不足时 ID 可能以省略号截断，允许用去尾后的前缀匹配。
+    let stripped = low.strip_suffix('…').or_else(|| low.strip_suffix("..."));
+    if let Some(prefix) = stripped {
+        if prefix.chars().count() >= 8 {
+            if let Some(w) = wanted.iter().find(|w| w.starts_with(prefix)) {
+                return Some(w.clone());
+            }
+        }
+    }
+    None
+}
+
+fn starts_with_digit(s: &str) -> bool {
+    s.chars().next().map(|c| c.is_ascii_digit()).unwrap_or(false)
+}
+
+fn parse_upgrade_output(output: &str, wanted: &[String]) -> HashMap<String, UpgradeInfo> {
+    let mut map = HashMap::new();
+    for raw in output.lines() {
+        let line = strip_ansi(raw);
+        let tokens: Vec<&str> = line.split_whitespace().collect();
+        if tokens.len() < 3 {
+            continue;
+        }
+        for (i, tok) in tokens.iter().enumerate() {
+            let Some(id) = match_winget_id(tok, wanted) else {
+                continue;
+            };
+            let Some(current) = tokens.get(i + 1) else {
+                continue;
+            };
+            let Some(available) = tokens.get(i + 2) else {
+                continue;
+            };
+            if !starts_with_digit(current) || !starts_with_digit(available) {
+                continue;
+            }
+            map.entry(id).or_insert_with(|| UpgradeInfo {
+                current: current.to_string(),
+                available: available.to_string(),
+            });
+            break;
+        }
+    }
+    map
+}
+
+pub fn upgrade(app: StoreApp, tx: Sender<StoreEvent>) {
+    std::thread::spawn(move || {
+        let _ = tx.send(StoreEvent::Stage {
+            id: app.id.clone(),
+            text: format!("正在通过 winget 更新 {}…", app.name),
+            progress: None,
+        });
+        let (ok, message) = match run_upgrade(&app) {
+            Ok(m) => (true, m),
+            Err(e) => (false, e),
+        };
+        let _ = tx.send(StoreEvent::Done {
+            id: app.id.clone(),
+            ok,
+            message,
+        });
+    });
+}
+
+fn run_upgrade(app: &StoreApp) -> Result<String, String> {
+    let Some(winget) = resolve_winget() else {
+        return Err(format!("未检测到 winget，无法自动更新 {}", app.name));
+    };
+    if app.winget.trim().is_empty() {
+        return Err(format!("{} 未配置 winget 标识，无法自动更新", app.name));
+    }
+    let (code, output) = run_winget(
+        &winget,
+        &[
+            "upgrade",
+            "--id",
+            app.winget.trim(),
+            "-e",
+            "--silent",
+            "--accept-package-agreements",
+            "--accept-source-agreements",
+            "--disable-interactivity",
+        ],
+        Duration::from_secs(900),
+    )
+    .map_err(|e| format!("更新 {} 失败：{}", app.name, e))?;
+    if code == 0 || code == 3010 || code == 1641 {
+        return Ok(format!(
+            "{} 已通过 winget 更新完成{}",
+            app.name,
+            if code == 3010 || code == 1641 { "，重启后生效" } else { "" }
+        ));
+    }
+    let detail = last_non_empty_line(&output);
+    if detail.is_empty() {
+        Err(format!("winget 更新 {} 失败（退出码 {}）", app.name, code))
+    } else {
+        Err(format!("winget 更新 {} 失败（退出码 {}）：{}", app.name, code, detail))
     }
 }
 
@@ -486,5 +736,50 @@ fn run_installer(app: &StoreApp, dest: &Path) -> Result<String, String> {
         ))
     } else {
         Err(format!("{} 安装失败（退出码 {}）", app.name, code))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::parse_upgrade_output;
+
+    #[test]
+    fn parses_chinese_upgrade_table() {
+        let out = "名称                 ID                      版本          可用        源\n\
+                   ------------------------------------------------------------------------------\n\
+                   Google Chrome        Google.Chrome           120.0.6099.1  120.0.6099.5 winget\n\
+                   Mozilla Firefox      Mozilla.Firefox         121.0         122.0       winget\n";
+        let wanted = vec!["google.chrome".to_string(), "mozilla.firefox".to_string()];
+        let map = parse_upgrade_output(out, &wanted);
+        assert_eq!(map.len(), 2);
+        let chrome = map.get("google.chrome").unwrap();
+        assert_eq!(chrome.current, "120.0.6099.1");
+        assert_eq!(chrome.available, "120.0.6099.5");
+        let ff = map.get("mozilla.firefox").unwrap();
+        assert_eq!(ff.current, "121.0");
+        assert_eq!(ff.available, "122.0");
+    }
+
+    #[test]
+    fn parses_english_table_and_ignores_unknown_version() {
+        let out = "Name                 Id                        Version       Available   Source\n\
+                   -------------------------------------------------------------------------------\n\
+                   7-Zip                IgorPavlov.7zip           未知          24.09       winget\n\
+                   VLC media player     VideoLAN.VLC              3.0.20        3.0.21      winget\n";
+        let wanted = vec!["igorpavlov.7zip".to_string(), "videolan.vlc".to_string()];
+        let map = parse_upgrade_output(out, &wanted);
+        assert_eq!(map.len(), 1);
+        let vlc = map.get("videolan.vlc").unwrap();
+        assert_eq!(vlc.current, "3.0.20");
+        assert_eq!(vlc.available, "3.0.21");
+    }
+
+    #[test]
+    fn parses_truncated_id_and_ansi() {
+        let out = "\u{1b}[32mGoogle.Chro…        120.0   121.0   winget\u{1b}[0m\n";
+        let wanted = vec!["google.chrome".to_string()];
+        let map = parse_upgrade_output(out, &wanted);
+        let chrome = map.get("google.chrome").unwrap();
+        assert_eq!(chrome.available, "121.0");
     }
 }

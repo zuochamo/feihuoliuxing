@@ -126,6 +126,11 @@ pub struct App {
     store_task_text: Option<String>,
     store_task_progress: Option<f32>,
     store_notice: Option<(String, bool)>,
+    store_updates: HashMap<String, store::UpgradeInfo>,
+    store_update_rx: Option<std::sync::mpsc::Receiver<(u64, store::UpgradeCheck)>>,
+    store_updates_checked: bool,
+    store_update_supported: bool,
+    store_update_gen: u64,
     startup_list: Option<Vec<startup::StartupItem>>,
     startup_notice: Option<(String, bool)>,
     startup_confirm: Option<startup::StartupItem>,
@@ -328,6 +333,11 @@ impl App {
             store_task_text: None,
             store_task_progress: None,
             store_notice: None,
+            store_updates: HashMap::new(),
+            store_update_rx: None,
+            store_updates_checked: false,
+            store_update_supported: true,
+            store_update_gen: 0,
             startup_list: None,
             startup_notice: None,
             startup_confirm: None,
@@ -1743,6 +1753,10 @@ impl App {
             if ok {
                 self.store_installed = None;
                 self.sw_list = None;
+                self.store_updates.clear();
+                // 递增代次，使仍在进行中的旧检查结果被丢弃，避免回填过期版本信息。
+                self.store_update_gen = self.store_update_gen.wrapping_add(1);
+                self.store_updates_checked = false;
                 self.start_installed_scan();
             }
             ctx.request_repaint();
@@ -1751,16 +1765,106 @@ impl App {
         }
     }
 
+    fn start_store_update_check(&mut self) {
+        if self.store_update_rx.is_some() {
+            return;
+        }
+        let ids: Vec<String> = self
+            .store_apps
+            .iter()
+            .map(|a| a.winget.trim().to_string())
+            .filter(|w| !w.is_empty())
+            .collect();
+        let (tx, rx) = std::sync::mpsc::channel();
+        self.store_update_rx = Some(rx);
+        self.store_update_gen = self.store_update_gen.wrapping_add(1);
+        let gen = self.store_update_gen;
+        self.store_updates_checked = false;
+        std::thread::spawn(move || {
+            let res = store::check_upgrades(ids);
+            let _ = tx.send((gen, res));
+        });
+    }
+
+    fn poll_store_update_check(&mut self, ctx: &egui::Context) {
+        let result = match &self.store_update_rx {
+            Some(rx) => rx.try_recv(),
+            None => return,
+        };
+        match result {
+            Ok((gen, res)) => {
+                self.store_update_rx = None;
+                if gen != self.store_update_gen {
+                    // 旧检查已失效，保持 checked=false，下一帧会触发新的检查。
+                    ctx.request_repaint();
+                    return;
+                }
+                self.store_updates_checked = true;
+                self.store_update_supported = res.winget_available;
+                if res.winget_available {
+                    if let Some(err) = res.error {
+                        self.store_notice =
+                            Some((format!("检查软件更新失败：{}", err), false));
+                    } else {
+                        self.store_updates = res.upgrades;
+                        let n = self.count_store_updates();
+                        if n > 0 {
+                            self.store_notice = Some((
+                                format!("发现 {} 款已安装软件有新版本，可直接点击「更新」升级", n),
+                                true,
+                            ));
+                        }
+                    }
+                } else {
+                    self.store_updates.clear();
+                }
+                ctx.request_repaint();
+            }
+            Err(std::sync::mpsc::TryRecvError::Empty) => {}
+            Err(std::sync::mpsc::TryRecvError::Disconnected) => {
+                self.store_update_rx = None;
+                self.store_updates_checked = true;
+            }
+        }
+    }
+
+    fn count_store_updates(&self) -> usize {
+        let installed = self.store_installed.as_deref().unwrap_or(&[]);
+        self.store_apps
+            .iter()
+            .filter(|a| {
+                let key = a.winget.trim().to_lowercase();
+                self.store_updates.contains_key(&key) && store::find_installed(a, installed).is_some()
+            })
+            .count()
+    }
+
     fn render_store_page(&mut self, ui: &mut Ui) {
         let p = self.palette;
         if self.store_installed.is_none() && self.list_scan_rx.is_none() {
             self.start_installed_scan();
         }
+        if self.store_installed.is_some()
+            && !self.store_updates_checked
+            && self.store_update_rx.is_none()
+        {
+            self.start_store_update_check();
+        }
+        let checking_updates = self.store_update_rx.is_some();
         let installed_list = self.store_installed.clone().unwrap_or_default();
         let mut matched: HashMap<String, String> = HashMap::new();
         for app in &self.store_apps {
             if let Some(ia) = store::find_installed(app, &installed_list) {
                 matched.insert(app.id.clone(), ia.id.clone());
+            }
+        }
+        let mut app_updates: HashMap<String, store::UpgradeInfo> = HashMap::new();
+        for app in &self.store_apps {
+            if matched.contains_key(&app.id) {
+                let key = app.winget.trim().to_lowercase();
+                if let Some(info) = self.store_updates.get(&key) {
+                    app_updates.insert(app.id.clone(), info.clone());
+                }
             }
         }
         let cats = store::categories();
@@ -1769,19 +1873,33 @@ impl App {
         }
         let count_text = if self.store_installed.is_none() {
             "正在识别已安装软件…".to_string()
+        } else if checking_updates {
+            format!(
+                "已安装 {} / 共 {} 款 · 正在检查更新…",
+                matched.len(),
+                self.store_apps.len()
+            )
+        } else if !app_updates.is_empty() {
+            format!(
+                "已安装 {} / 共 {} 款 · {} 项可更新",
+                matched.len(),
+                self.store_apps.len(),
+                app_updates.len()
+            )
         } else {
             format!("已安装 {} / 共 {} 款", matched.len(), self.store_apps.len())
         };
         self.render_header(
             ui,
             "软件商店",
-            "精选常用软件 · 一键下载安装 · 自动识别已安装状态",
+            "精选常用软件 · 一键下载安装 · 自动识别已安装状态与版本更新",
             &count_text,
         );
         ui.add_space(14.0);
 
         let busy = self.store_rx.is_some();
         let mut refresh = false;
+        let mut check_updates = false;
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing = Vec2::new(10.0, 0.0);
             Frame::new()
@@ -1810,6 +1928,22 @@ impl App {
                 });
             if flat_button(ui, "刷新状态", None, &p).clicked() {
                 refresh = true;
+            }
+            if checking_updates {
+                ui.add(egui::Spinner::new().size(12.0).color(p.accent));
+                ui.label(
+                    RichText::new("正在检查更新…")
+                        .font(reg(12.0))
+                        .color(p.text_muted),
+                );
+            } else if !self.store_update_supported {
+                ui.label(
+                    RichText::new("未检测到 winget，无法检查更新")
+                        .font(reg(12.0))
+                        .color(p.text_muted),
+                );
+            } else if flat_button(ui, "检查更新", None, &p).clicked() {
+                check_updates = true;
             }
             if self.list_scan_rx.is_some() {
                 ui.add(egui::Spinner::new().size(12.0).color(p.accent));
@@ -1908,6 +2042,7 @@ impl App {
             .cloned()
             .collect();
         let mut install_id: Option<String> = None;
+        let mut update_id: Option<String> = None;
         let mut homepage_url: Option<String> = None;
         let mut manage_id: Option<String> = None;
 
@@ -2004,6 +2139,22 @@ impl App {
                                             },
                                         );
                                         ui.add_space(8.0);
+                                        if !is_busy {
+                                            if let Some(up) = app_updates.get(&app.id) {
+                                                ui.add(
+                                                    egui::Label::new(
+                                                        RichText::new(format!(
+                                                            "可更新 {} → {}",
+                                                            up.current, up.available
+                                                        ))
+                                                        .font(bold(11.5))
+                                                        .color(p.accent),
+                                                    )
+                                                    .wrap(),
+                                                );
+                                                ui.add_space(8.0);
+                                            }
+                                        }
                                         ui.horizontal(|ui| {
                                             ui.spacing_mut().item_spacing = Vec2::new(8.0, 0.0);
                                             ui.label(
@@ -2012,27 +2163,52 @@ impl App {
                                                     .color(p.text_muted),
                                             );
                                             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                                                if is_installed {
-                                                    if flat_button(ui, "管理", None, &p).clicked() {
-                                                        manage_id = Some(app.id.clone());
-                                                    }
-                                                    ui.add_space(2.0);
+                                                if is_busy {
                                                     ui.label(
-                                                        RichText::new("已安装")
-                                                            .font(bold(11.5))
-                                                            .color(p.success),
-                                                    );
-                                                } else if is_busy {
-                                                    ui.label(
-                                                        RichText::new("安装中…")
-                                                            .font(reg(11.5))
-                                                            .color(p.accent),
+                                                        RichText::new(if is_installed {
+                                                            "更新中…"
+                                                        } else {
+                                                            "安装中…"
+                                                        })
+                                                        .font(reg(11.5))
+                                                        .color(p.accent),
                                                     );
                                                     ui.add(
                                                         egui::Spinner::new()
                                                             .size(12.0)
                                                             .color(p.accent),
                                                     );
+                                                } else if is_installed {
+                                                    let has_update = app_updates.contains_key(&app.id);
+                                                    if has_update
+                                                        && solid_button_enabled(
+                                                            ui,
+                                                            "更新",
+                                                            p.accent,
+                                                            &p,
+                                                            !busy,
+                                                        )
+                                                        .clicked()
+                                                    {
+                                                        update_id = Some(app.id.clone());
+                                                    }
+                                                    if flat_button(ui, "管理", None, &p).clicked() {
+                                                        manage_id = Some(app.id.clone());
+                                                    }
+                                                    ui.add_space(2.0);
+                                                    if has_update {
+                                                        ui.label(
+                                                            RichText::new("可更新")
+                                                                .font(bold(11.5))
+                                                                .color(p.accent),
+                                                        );
+                                                    } else {
+                                                        ui.label(
+                                                            RichText::new("已安装")
+                                                                .font(bold(11.5))
+                                                                .color(p.success),
+                                                        );
+                                                    }
                                                 } else {
                                                     if solid_button_enabled(
                                                         ui,
@@ -2064,7 +2240,12 @@ impl App {
 
         if refresh {
             self.start_installed_scan();
+            self.store_update_gen = self.store_update_gen.wrapping_add(1);
+            self.store_updates_checked = false;
             self.store_notice = None;
+        }
+        if check_updates {
+            self.start_store_update_check();
         }
         if let Some(url) = homepage_url {
             win::shell_execute("open", &url, "", "", win::SW_SHOWNORMAL);
@@ -2088,6 +2269,19 @@ impl App {
                     self.store_task_progress = None;
                     self.store_notice = None;
                     store::install(app, tx);
+                }
+            }
+        }
+        if let Some(id) = update_id {
+            if !busy {
+                if let Some(app) = self.store_apps.iter().find(|a| a.id == id).cloned() {
+                    let (tx, rx) = std::sync::mpsc::channel();
+                    self.store_rx = Some(rx);
+                    self.store_installing = Some(app.id.clone());
+                    self.store_task_text = Some(format!("正在准备更新 {}…", app.name));
+                    self.store_task_progress = None;
+                    self.store_notice = None;
+                    store::upgrade(app, tx);
                 }
             }
         }
@@ -5116,6 +5310,7 @@ impl eframe::App for App {
         self.poll_installed_scan();
         self.poll_update(ctx);
         self.poll_store_tasks(ctx);
+        self.poll_store_update_check(ctx);
         self.poll_junk_tasks(ctx);
         self.poll_bench();
         self.track_bench_peaks();
@@ -5225,6 +5420,7 @@ impl eframe::App for App {
         let minimized = ctx.input(|i| i.viewport().minimized.unwrap_or(false));
         let in_background = self.hidden_to_tray || minimized;
         let async_active = self.store_rx.is_some()
+            || self.store_update_rx.is_some()
             || self.junk_rx.is_some()
             || self.sw_task_rx.is_some()
             || self.list_scan_rx.is_some()
