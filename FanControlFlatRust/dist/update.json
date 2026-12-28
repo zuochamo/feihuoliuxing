@@ -1,5 +1,5 @@
 {
-    "version":  "0.2.01",
-    "file":  "FeiHuoLiuXing_Setup_0.2.01.exe",
-    "notes":  "新增开发者模式；修复浅色主题壁纸显示异常。"
+    "version":  "0.2.02",
+    "file":  "FeiHuoLiuXing_Setup_0.2.02.exe",
+    "notes":  "软件商店新增版本更新检测并扩充至 68 款软件；硬件信息页新增硬件概览、存储设备与实时传感器读数；优化系统信息展示。"
 }
