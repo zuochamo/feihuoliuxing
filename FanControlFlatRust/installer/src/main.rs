@@ -14,7 +14,24 @@ const APP_EXE_NAME: &str = "飞火流星.exe";
 const UNINSTALLER_NAME: &str = "卸载飞火流星.exe";
 const REG_KEY: &str = "Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\FeiHuoLiuXing";
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+const TH32CS_SNAPPROCESS: u32 = 0x0000_0002;
+const PROCESS_TERMINATE: u32 = 0x0001;
+const SYNCHRONIZE: u32 = 0x0010_0000;
 const PAYLOAD: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/payload.exe"));
+
+#[repr(C)]
+struct ProcessEntry32W {
+    dw_size: u32,
+    cnt_usage: u32,
+    th32_process_id: u32,
+    th32_default_heap_id: usize,
+    th32_module_id: u32,
+    cnt_threads: u32,
+    th32_parent_process_id: u32,
+    pc_pri_class_base: i32,
+    dw_flags: u32,
+    sz_exe_file: [u16; 260],
+}
 
 type Handle = *mut c_void;
 type Hkey = isize;
@@ -37,6 +54,10 @@ extern "system" {
     fn CloseHandle(h: Handle) -> i32;
     fn MoveFileExW(from: *const u16, to: *const u16, flags: u32) -> i32;
     fn Sleep(ms: u32);
+    fn CreateToolhelp32Snapshot(flags: u32, pid: u32) -> Handle;
+    fn Process32FirstW(snapshot: Handle, entry: *mut ProcessEntry32W) -> i32;
+    fn Process32NextW(snapshot: Handle, entry: *mut ProcessEntry32W) -> i32;
+    fn TerminateProcess(h: Handle, code: u32) -> i32;
 }
 
 #[link(name = "shell32")]
@@ -224,13 +245,90 @@ fn wait_pid(pid: Option<u32>) {
         return;
     };
     unsafe {
-        let h = OpenProcess(0x0010_0000, 0, pid);
+        let h = OpenProcess(SYNCHRONIZE, 0, pid);
         if !h.is_null() {
             WaitForSingleObject(h, 15000);
             CloseHandle(h);
         }
         Sleep(300);
     }
+}
+
+fn find_processes_by_name(name: &str) -> Vec<u32> {
+    let mut out = Vec::new();
+    let target = name.to_lowercase();
+    let snap = unsafe { CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0) };
+    if snap.is_null() || snap as isize == -1 {
+        return out;
+    }
+    let mut entry: ProcessEntry32W = unsafe { std::mem::zeroed() };
+    entry.dw_size = std::mem::size_of::<ProcessEntry32W>() as u32;
+    let mut ok = unsafe { Process32FirstW(snap, &mut entry) };
+    while ok != 0 {
+        let end = entry
+            .sz_exe_file
+            .iter()
+            .position(|&c| c == 0)
+            .unwrap_or(entry.sz_exe_file.len());
+        let exe = String::from_utf16_lossy(&entry.sz_exe_file[..end]);
+        if exe.to_lowercase() == target {
+            out.push(entry.th32_process_id);
+        }
+        ok = unsafe { Process32NextW(snap, &mut entry) };
+    }
+    unsafe {
+        CloseHandle(snap);
+    }
+    out
+}
+
+fn terminate_pid(pid: u32) -> bool {
+    unsafe {
+        let h = OpenProcess(PROCESS_TERMINATE | SYNCHRONIZE, 0, pid);
+        if h.is_null() {
+            return false;
+        }
+        let ok = TerminateProcess(h, 1) != 0;
+        if ok {
+            WaitForSingleObject(h, 3000);
+        }
+        CloseHandle(h);
+        ok
+    }
+}
+
+/// 关闭仍在运行的旧版主程序，避免安装包覆盖文件时被占用导致安装失败。
+fn close_old_processes(opts: &Options) -> Result<(), String> {
+    wait_pid(opts.pid);
+    let me = std::process::id();
+    let pids: Vec<u32> = find_processes_by_name(APP_EXE_NAME)
+        .into_iter()
+        .filter(|&p| p != me)
+        .collect();
+    if pids.is_empty() {
+        return Ok(());
+    }
+    for &pid in &pids {
+        let _ = terminate_pid(pid);
+    }
+    for _ in 0..20 {
+        std::thread::sleep(Duration::from_millis(200));
+        let alive: Vec<u32> = find_processes_by_name(APP_EXE_NAME)
+            .into_iter()
+            .filter(|&p| p != me)
+            .collect();
+        if alive.is_empty() {
+            std::thread::sleep(Duration::from_millis(200));
+            return Ok(());
+        }
+    }
+    Err(format!(
+        "检测到飞火流星仍在运行（PID：{}），无法自动关闭。请手动退出飞火流星后重试。",
+        pids.iter()
+            .map(|p| p.to_string())
+            .collect::<Vec<_>>()
+            .join("、")
+    ))
 }
 
 fn replace_file(src: &Path, dst: &Path) -> Result<(), std::io::Error> {
@@ -420,7 +518,7 @@ fn remove_shortcuts() {
 
 fn install_app(opts: &Options, dir: &Path) -> Result<Vec<String>, String> {
     fs::create_dir_all(dir).map_err(|e| format!("无法创建安装目录 {}：{}", dir.display(), e))?;
-    wait_pid(opts.pid);
+    close_old_processes(opts)?;
     let exe = write_exe_with_retry(dir, APP_EXE_NAME, PAYLOAD)?;
     let mut warnings = Vec::new();
     if let Err(e) = copy_uninstaller(dir) {
@@ -462,6 +560,13 @@ fn uninstall_app(opts: &Options) -> Result<(), String> {
         }
     }
     wait_pid(opts.pid);
+    let me = std::process::id();
+    for pid in find_processes_by_name(APP_EXE_NAME) {
+        if pid != me {
+            let _ = terminate_pid(pid);
+        }
+    }
+    std::thread::sleep(Duration::from_millis(400));
     remove_shortcuts();
     let subkey = wide(REG_KEY);
     unsafe {
@@ -555,19 +660,29 @@ fn run() -> Result<(), String> {
 
     let dir = opts.dir.clone().unwrap_or_else(default_install_dir);
     if !opts.silent {
+        let running = find_processes_by_name(APP_EXE_NAME)
+            .into_iter()
+            .any(|p| p != std::process::id());
+        let running_note = if running {
+            "\n\n检测到飞火流星正在运行，继续后将自动关闭旧版进程再安装。"
+        } else {
+            ""
+        };
         let text = if opts.update {
             format!(
-                "即将更新 {} 到 v{}\n\n安装目录：{}",
+                "即将更新 {} 到 v{}\n\n安装目录：{}{}",
                 PRODUCT_NAME,
                 APP_VERSION,
-                dir.display()
+                dir.display(),
+                running_note
             )
         } else {
             format!(
-                "即将安装 {} v{}\n\n安装目录：{}",
+                "即将安装 {} v{}\n\n安装目录：{}{}",
                 PRODUCT_NAME,
                 APP_VERSION,
-                dir.display()
+                dir.display(),
+                running_note
             )
         };
         if msg(&text, PRODUCT_NAME, MB_YESNO | MB_ICONQUESTION) != IDYES {
