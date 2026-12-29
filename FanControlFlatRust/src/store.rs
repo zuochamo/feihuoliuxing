@@ -69,6 +69,7 @@ pub fn catalog() -> Vec<StoreApp> {
 pub fn categories() -> Vec<&'static str> {
     vec![
         "全部",
+        "AI 工具",
         "浏览器",
         "压缩解压",
         "影音播放",
@@ -742,6 +743,27 @@ fn run_installer(app: &StoreApp, dest: &Path) -> Result<String, String> {
 #[cfg(test)]
 mod tests {
     use super::parse_upgrade_output;
+
+    #[test]
+    fn catalog_is_consistent() {
+        let apps = super::catalog();
+        let cats = super::categories();
+        assert!(apps.len() >= 85);
+        for a in &apps {
+            assert!(
+                cats.contains(&a.category.as_str()),
+                "未知分类 {} ({})",
+                a.category,
+                a.id
+            );
+            assert!(!a.id.trim().is_empty());
+            assert!(!a.winget.trim().is_empty() || !a.download_url.trim().is_empty());
+        }
+        let mut ids: Vec<&str> = apps.iter().map(|a| a.id.as_str()).collect();
+        ids.sort();
+        ids.dedup();
+        assert_eq!(ids.len(), apps.len());
+    }
 
     #[test]
     fn parses_chinese_upgrade_table() {

@@ -1,5 +1,5 @@
 {
-    "version":  "0.2.05",
-    "file":  "FeiHuoLiuXing_Setup_0.2.05.exe",
-    "notes":  "修复独立显卡识别：优先识别独立显卡并显示型号、显存与驱动信息，核显作为其他显卡列出；非 AMD 主显卡时给出传感器说明。"
+    "version":  "0.2.06",
+    "file":  "FeiHuoLiuXing_Setup_0.2.06.exe",
+    "notes":  "软件商店新增「AI 工具」分类，收录 WorkBuddy、Qoder、Trae CN、Cursor、Claude、Claude Code、ChatGPT、Codex CLI、Antigravity、Kimi、豆包等 17 款热门 AI 智能体与工具。"
 }
