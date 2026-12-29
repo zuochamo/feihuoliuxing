@@ -1336,7 +1336,7 @@ impl App {
             .map(|v| format!("{:.0} RPM", v))
             .unwrap_or_else(|| "—".to_string());
 
-        let overview_rows: Vec<(&str, String)> = vec![
+        let mut overview_rows: Vec<(&str, String)> = vec![
             ("处理器", cpu_name),
             ("核心 / 线程", cores_threads),
             ("当前频率", cpu_freq),
@@ -1357,6 +1357,13 @@ impl App {
             ("硬盘温度", disk_temp),
             ("最高风扇转速", max_fan),
         ];
+        if let Some(c) = cpuz.as_ref() {
+            if !c.graphics.others.is_empty() {
+                if let Some(pos) = overview_rows.iter().position(|(k, _)| *k == "显卡") {
+                    overview_rows.insert(pos + 1, ("其他显卡", c.graphics.others.join("、")));
+                }
+            }
+        }
         settings_card(ui, &p, |ui| {
             ui.horizontal(|ui| {
                 ui.label(RichText::new("硬件概览").font(bold(13.5)).color(p.text));
@@ -1628,13 +1635,16 @@ impl App {
             }
             _ => {
                 let g = &data.graphics;
-                let rows = vec![
+                let mut rows = vec![
                     ("名称", g.name.clone()),
                     ("制造商", g.manufacturer.clone()),
                     ("驱动版本", g.driver_version.clone()),
                     ("驱动日期", g.driver_date.clone()),
                     ("显存容量", g.vram.clone()),
                 ];
+                if !g.others.is_empty() {
+                    rows.push(("其他显卡", g.others.join("、")));
+                }
                 cpuz_card(ui, &p, "显卡 (Graphics)", &rows);
             }
         }
@@ -1647,7 +1657,7 @@ impl App {
         self.render_header(
             ui,
             "显卡信息",
-            "GPU-Z 风格 · 显卡参数 / 实时传感器（AMD ADL）",
+            "GPU-Z 风格 · 显卡参数 / 实时传感器（AMD 显卡支持 ADL）",
             "只读信息",
         );
         ui.add_space(14.0);

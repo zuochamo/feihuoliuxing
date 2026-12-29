@@ -6,8 +6,9 @@ use std::ffi::c_void;
 
 pub const HW_ID: &str = "/gpu-amd/0";
 pub const HW_GROUP: &str = "GPU";
-pub const HW_TYPE: &str = "AMD 显卡";
 
+const DISPLAY_CLASS: &str =
+    "SYSTEM\\CurrentControlSet\\Control\\Class\\{4d36e968-e325-11ce-bfc1-08002be10318}";
 const PDH_FMT_DOUBLE: u32 = 0x0000_0200;
 const PDH_MORE_DATA: u32 = 0x8000_07D2;
 
@@ -18,8 +19,17 @@ type PdhGetFormattedCounterArrayW = unsafe extern "system" fn(isize, u32, *mut u
 type PdhCloseQuery = unsafe extern "system" fn(isize) -> u32;
 type PdhRemoveCounter = unsafe extern "system" fn(isize) -> u32;
 
+#[derive(Clone, Debug)]
+pub struct GpuAdapter {
+    pub name: String,
+    pub vendor: u16,
+    pub integrated: bool,
+    pub vram: u64,
+}
+
 pub struct Gpu {
     pub name: String,
+    type_text: String,
     funcs: Option<PdhFns>,
     query: isize,
     counter: isize,
@@ -32,41 +42,208 @@ struct PdhFns {
     remove_counter: PdhRemoveCounter,
 }
 
-fn resolve_display_name() -> Option<String> {
-    let base = "SYSTEM\\CurrentControlSet\\Control\\Class\\{4d36e968-e325-11ce-bfc1-08002be10318}";
-    let mut candidates = Vec::new();
-    for sub in reg_enum_subkeys(HKEY_LOCAL_MACHINE, base) {
+fn reg_vram(path: &str) -> u64 {
+    for value in [
+        "HardwareInformation.qwMemorySize",
+        "HardwareInformation.MemorySize",
+    ] {
+        if let Some((bytes, _)) = reg_read_bytes(HKEY_LOCAL_MACHINE, path, value) {
+            if bytes.len() >= 8 {
+                let v = u64::from_le_bytes(bytes[..8].try_into().unwrap_or([0; 8]));
+                if v > 0 {
+                    return v;
+                }
+            } else if bytes.len() == 4 {
+                let v = u32::from_le_bytes(bytes[..4].try_into().unwrap_or([0; 4])) as u64;
+                if v > 0 {
+                    return v;
+                }
+            }
+        }
+    }
+    0
+}
+
+fn vendor_from_matching(matching: &str) -> u16 {
+    let upper = matching.to_uppercase();
+    if let Some(pos) = upper.find("VEN_") {
+        let hex: String = upper[pos + 4..]
+            .chars()
+            .take_while(|c| c.is_ascii_hexdigit())
+            .take(4)
+            .collect();
+        if hex.len() == 4 {
+            if let Ok(v) = u16::from_str_radix(&hex, 16) {
+                return v;
+            }
+        }
+    }
+    0
+}
+
+fn is_amd_integrated(lower: &str) -> bool {
+    if lower.contains("rx ")
+        || lower.contains("radeon pro")
+        || lower.contains("radeon vii")
+        || lower.contains("radeon hd")
+        || lower.contains("firepro")
+        || lower.contains("instinct")
+    {
+        return false;
+    }
+    lower.contains("graphics") || lower.contains("vega") || lower.ends_with('m')
+}
+
+fn is_intel_discrete(lower: &str) -> bool {
+    if !lower.contains("arc") {
+        return false;
+    }
+    let after = lower.split("arc").nth(1).unwrap_or("");
+    let after = after.trim_start_matches(|c: char| !c.is_ascii_alphanumeric());
+    let mut chars = after.chars();
+    matches!((chars.next(), chars.next()), (Some(a), Some(b)) if a.is_ascii_alphabetic() && b.is_ascii_digit())
+}
+
+fn is_virtual_display(desc: &str, matching: &str, vendor: u16) -> bool {
+    let lower = desc.to_lowercase();
+    if lower.contains("microsoft basic")
+        || lower.contains("basic display")
+        || lower.contains("remote display")
+        || lower.contains("virtual display")
+        || lower.contains("indirect display")
+        || lower.contains("idddriver")
+    {
+        return true;
+    }
+    // 只接受真实 PCI 显示设备，过滤远程桌面、虚拟显示器、屏幕共享驱动等。
+    let m = matching.to_lowercase();
+    if !m.starts_with("pci\\") || !m.contains("ven_") {
+        return true;
+    }
+    matches!(vendor, 0x15AD | 0x1414 | 0x80EE | 0x1234 | 0x1B36 | 0x1AE0)
+}
+
+/// 枚举真实 PCI 显卡并按优先级排序：独立显卡优先于核显，同级别优先显存更大的显卡。
+pub fn detect_adapters() -> Vec<GpuAdapter> {
+    let mut out: Vec<GpuAdapter> = Vec::new();
+    for sub in reg_enum_subkeys(HKEY_LOCAL_MACHINE, DISPLAY_CLASS) {
         if !sub.chars().all(|c| c.is_ascii_digit()) {
             continue;
         }
-        let path = format!("{}\\{}", base, sub);
-        if let Some(desc) = reg_read_string(HKEY_LOCAL_MACHINE, &path, "DriverDesc") {
-            if desc.is_empty() {
-                continue;
-            }
-            let lower = desc.to_lowercase();
-            if lower.contains("microsoft basic") || lower.contains("basic display") {
-                continue;
-            }
-            let score = if lower.contains("amd") || lower.contains("radeon") || lower.contains("ati ") { 0 } else { 1 };
-            candidates.push((score, desc));
+        let path = format!("{}\\{}", DISPLAY_CLASS, sub);
+        let Some(desc) = reg_read_string(HKEY_LOCAL_MACHINE, &path, "DriverDesc") else {
+            continue;
+        };
+        let name = desc.trim().to_string();
+        if name.is_empty() {
+            continue;
         }
+        let matching = reg_read_string(HKEY_LOCAL_MACHINE, &path, "MatchingDeviceId")
+            .or_else(|| reg_read_string(HKEY_LOCAL_MACHINE, &path, "PNPDeviceID"))
+            .unwrap_or_default();
+        let vendor = vendor_from_matching(&matching);
+        if is_virtual_display(&name, &matching, vendor) {
+            continue;
+        }
+        let lower = name.to_lowercase();
+        let integrated = if vendor == 0x10DE
+            || lower.contains("nvidia")
+            || lower.contains("geforce")
+            || lower.contains("rtx")
+            || lower.contains("gtx")
+            || lower.contains("quadro")
+        {
+            false
+        } else if vendor == 0x1002
+            || lower.contains("amd")
+            || lower.contains("radeon")
+            || lower.contains("ati ")
+        {
+            is_amd_integrated(&lower)
+        } else if vendor == 0x8086 || lower.contains("intel") {
+            !is_intel_discrete(&lower)
+        } else {
+            false
+        };
+        if out.iter().any(|a| a.name == name) {
+            continue;
+        }
+        out.push(GpuAdapter {
+            vram: reg_vram(&path),
+            name,
+            vendor,
+            integrated,
+        });
     }
-    candidates.sort_by_key(|c| c.0);
-    candidates.into_iter().next().map(|c| c.1)
+    out.sort_by_key(|a| {
+        let vendor_rank = match a.vendor {
+            0x10DE => 0u8,
+            0x1002 => 1,
+            0x8086 => 2,
+            _ => {
+                let l = a.name.to_lowercase();
+                if l.contains("nvidia") {
+                    0
+                } else if l.contains("amd") || l.contains("radeon") {
+                    1
+                } else if l.contains("intel") {
+                    2
+                } else {
+                    3
+                }
+            }
+        };
+        (a.integrated, vendor_rank, std::cmp::Reverse(a.vram))
+    });
+    out
+}
+
+fn type_text_for(name: &str, integrated: bool, vendor: u16) -> String {
+    let lower = name.to_lowercase();
+    let brand = if vendor == 0x10DE
+        || lower.contains("nvidia")
+        || lower.contains("geforce")
+        || lower.contains("rtx")
+        || lower.contains("gtx")
+        || lower.contains("quadro")
+    {
+        "NVIDIA"
+    } else if vendor == 0x1002
+        || lower.contains("amd")
+        || lower.contains("radeon")
+        || lower.contains("ati ")
+    {
+        "AMD"
+    } else if vendor == 0x8086 || lower.contains("intel") {
+        "Intel"
+    } else {
+        ""
+    };
+    if brand.is_empty() {
+        "显卡".to_string()
+    } else if integrated {
+        format!("{} 核显", brand)
+    } else {
+        format!("{} 独立显卡", brand)
+    }
 }
 
 impl Gpu {
-    pub fn detect() -> Option<Gpu> {
-        let name = resolve_display_name()?;
+    pub fn from_adapter(adapter: GpuAdapter) -> Gpu {
+        let type_text = type_text_for(&adapter.name, adapter.integrated, adapter.vendor);
         let mut gpu = Gpu {
-            name,
+            name: adapter.name,
+            type_text,
             funcs: None,
             query: 0,
             counter: 0,
         };
         gpu.init_pdh();
-        Some(gpu)
+        gpu
+    }
+
+    pub fn type_text(&self) -> &str {
+        &self.type_text
     }
 
     pub fn hw_id(&self) -> String {

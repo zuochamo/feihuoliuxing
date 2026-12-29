@@ -136,7 +136,10 @@ fn run_hardware_thread(
     let nct_name = nct.as_ref().map(|n| n.hw_name());
     let cpu = if ring0.is_some() { amd_cpu::AmdCpu::detect() } else { None };
     let nvme = nvme::Nvme::enumerate();
-    let gpu = gpu::Gpu::detect();
+    let gpu_adapters = gpu::detect_adapters();
+    let gpu_names: Vec<String> = gpu_adapters.iter().map(|a| a.name.clone()).collect();
+    let primary_gpu = gpu_adapters.first().cloned();
+    let gpu = primary_gpu.clone().map(gpu::Gpu::from_adapter);
 
     let _ = init_tx.send(InitStatus {
         elevated,
@@ -148,15 +151,28 @@ fn run_hardware_thread(
         (Some(r), Some(_)) => amd_cpu::estimate_bus_clock(r),
         _ => None,
     };
-    let cpuz_data = cpuz::collect(ring0.as_ref(), nct_name, gpu.as_ref().map(|g| g.name.as_str()));
+    let cpuz_data = cpuz::collect(ring0.as_ref(), nct_name, &gpu_names);
+    let primary_is_amd_igpu = primary_gpu
+        .as_ref()
+        .map(|a| a.vendor == 0x1002 && a.integrated)
+        .unwrap_or(false);
+    let primary_is_amd = primary_gpu
+        .as_ref()
+        .map(|a| a.vendor == 0x1002)
+        .unwrap_or(false);
+    let (gpu_codename, gpu_mem_kind) = if primary_is_amd_igpu {
+        (cpuz_data.cpu.codename.as_str(), cpuz_data.memory.kind.as_str())
+    } else {
+        ("", "")
+    };
     let gpu_static = gpuz::GpuStatic::collect(
         ring0.as_ref(),
-        gpu.as_ref().map(|g| g.name.as_str()),
-        &cpuz_data.cpu.codename,
-        &cpuz_data.memory.kind,
+        primary_gpu.as_ref().map(|a| a.name.as_str()),
+        gpu_codename,
+        gpu_mem_kind,
     );
     let _ = cpuz_tx.send(cpuz_data);
-    let mut gpuz_engine = gpuz::GpuCollector::new(gpu_static);
+    let mut gpuz_engine = gpuz::GpuCollector::new(gpu_static, primary_is_amd);
     let _ = gpuz_tx.try_send(gpuz_engine.poll());
     let _ = disk_tx.try_send(smart::collect());
     let mut last_disk_refresh = Instant::now();
@@ -363,7 +379,7 @@ fn poll_once(
             gpu::HW_ID,
             gpu::HW_GROUP,
             &g.name,
-            gpu::HW_TYPE,
+            g.type_text(),
             &dump,
         ));
     }

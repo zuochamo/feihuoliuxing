@@ -638,15 +638,17 @@ const HISTORY_LEN: usize = 64;
 pub struct GpuCollector {
     base: GpuStatic,
     adl: Option<Adl>,
+    adl_expected: bool,
     minmax: Vec<(i32, i32)>,
     history: Vec<Vec<f32>>,
 }
 
 impl GpuCollector {
-    pub fn new(base: GpuStatic) -> GpuCollector {
+    pub fn new(base: GpuStatic, adl_expected: bool) -> GpuCollector {
         GpuCollector {
             base,
-            adl: Adl::open(),
+            adl: if adl_expected { Adl::open() } else { None },
+            adl_expected,
             minmax: vec![(i32::MAX, i32::MIN); PMLOG_SENSORS],
             history: vec![Vec::new(); PMLOG_SENSORS],
         }
@@ -664,7 +666,10 @@ impl GpuCollector {
             None => None,
         };
         let Some(out) = output else {
-            data.note = if self.adl.is_some() {
+            data.note = if !self.adl_expected {
+                "当前主显卡不是 AMD 显卡，AMD ADL 实时传感器不可用；可查看「显卡」页的独显/核显参数，或在硬件信息页查看系统级 GPU 负载。"
+                    .to_string()
+            } else if self.adl.is_some() {
                 "ADL PMLog 查询失败，无法读取显卡实时传感器。".to_string()
             } else {
                 "未找到 AMD Display Library（atiadlxx.dll）或当前显卡驱动不支持 PMLog，实时传感器不可用。".to_string()

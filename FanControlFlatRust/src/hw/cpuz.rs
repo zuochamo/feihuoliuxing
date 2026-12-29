@@ -78,9 +78,10 @@ pub struct GraphicsInfo {
     pub driver_version: String,
     pub driver_date: String,
     pub vram: String,
+    pub others: Vec<String>,
 }
 
-pub fn collect(r0: Option<&Ring0>, nct_name: Option<&str>, gpu_name: Option<&str>) -> CpuzData {
+pub fn collect(r0: Option<&Ring0>, nct_name: Option<&str>, gpu_names: &[String]) -> CpuzData {
     let table = read_smbios();
     let strucs = parse_smbios(&table);
 
@@ -140,7 +141,7 @@ pub fn collect(r0: Option<&Ring0>, nct_name: Option<&str>, gpu_name: Option<&str
 
     let memory = memory_summary(&slots);
     let spd = build_spd_list(&slots);
-    let graphics = graphics_info(gpu_name);
+    let graphics = graphics_info(gpu_names);
 
     CpuzData {
         cpu,
@@ -1274,14 +1275,19 @@ fn spd_upper_valid(upper: &[u8; 256], lower: &[u8]) -> bool {
 
 const DISPLAY_CLASS: &str = "SYSTEM\\CurrentControlSet\\Control\\Class\\{4d36e968-e325-11ce-bfc1-08002be10318}";
 
-fn graphics_info(gpu_name: Option<&str>) -> GraphicsInfo {
-    let Some(name) = gpu_name else {
+fn graphics_info(gpu_names: &[String]) -> GraphicsInfo {
+    let Some(name) = gpu_names
+        .first()
+        .map(|s| s.trim())
+        .filter(|s| !s.is_empty())
+    else {
         return GraphicsInfo {
             name: "未检测到显卡".to_string(),
             manufacturer: "—".to_string(),
             driver_version: "—".to_string(),
             driver_date: "—".to_string(),
             vram: "—".to_string(),
+            others: Vec::new(),
         };
     };
     let lower = name.to_lowercase();
@@ -1295,12 +1301,19 @@ fn graphics_info(gpu_name: Option<&str>) -> GraphicsInfo {
         "—"
     };
     let (ver, date, vram) = gpu_reg_info(name);
+    let others: Vec<String> = gpu_names
+        .iter()
+        .skip(1)
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty() && s != name)
+        .collect();
     GraphicsInfo {
         name: name.to_string(),
         manufacturer: manufacturer.to_string(),
         driver_version: ver.unwrap_or_else(|| "—".to_string()),
         driver_date: date.map(|d| fmt_driver_date(&d)).unwrap_or_else(|| "—".to_string()),
         vram: vram.map(fmt_bytes).unwrap_or_else(|| "—".to_string()),
+        others,
     }
 }
 
@@ -1311,7 +1324,7 @@ fn gpu_reg_info(name: &str) -> (Option<String>, Option<String>, Option<u64>) {
         }
         let path = format!("{}\\{}", DISPLAY_CLASS, sub);
         if let Some(desc) = reg_read_string(HKEY_LOCAL_MACHINE, &path, "DriverDesc") {
-            if desc == name {
+            if desc.trim() == name {
                 let ver = reg_read_string(HKEY_LOCAL_MACHINE, &path, "DriverVersion");
                 let date = reg_read_string(HKEY_LOCAL_MACHINE, &path, "DriverDate");
                 return (ver, date, read_vram(&path));
