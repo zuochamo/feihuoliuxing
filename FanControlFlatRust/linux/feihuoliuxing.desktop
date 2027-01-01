@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=飞火流星
+Name[zh_CN]=飞火流星
+Name[en]=FeiHuoLiuXing
+Comment=硬件监控与系统工具箱
+Comment[en]=Hardware monitor and system toolbox
+Exec=feihuoliuxing
+Icon=feihuoliuxing
+Terminal=false
+Categories=System;Monitor;Utility;
+StartupNotify=true

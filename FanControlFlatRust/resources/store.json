@@ -70,6 +70,13 @@
     "download_url": "https://get.videolan.org/vlc/3.0.24/win64/vlc-3.0.24-win64.msi",
     "file_name": "vlc-3.0.24-win64.msi",
     "silent_args": "",
+    "sha256": "22172095ce4c2d5f5b600bb4c142d78105db29a77fa59a931941876f3b20f6d0",
+    "mirrors": [
+      "https://mirrors.ustc.edu.cn/videolan-ftp/vlc/3.0.24/win64/vlc-3.0.24-win64.msi",
+      "https://mirrors.tuna.tsinghua.edu.cn/videolan-ftp/vlc/3.0.24/win64/vlc-3.0.24-win64.msi",
+      "https://mirror.nju.edu.cn/videolan-ftp/vlc/3.0.24/win64/vlc-3.0.24-win64.msi",
+      "https://mirrors.bfsu.edu.cn/videolan-ftp/vlc/3.0.24/win64/vlc-3.0.24-win64.msi"
+    ],
     "winget": "VideoLAN.VLC",
     "keywords": ["vlc media player"],
     "color": "#FF8800"

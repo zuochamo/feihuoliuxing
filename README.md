@@ -40,6 +40,24 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\package.ps1
 
 更详细的模块结构、更新源格式、开发者模式说明见 [docs/README.md](docs/README.md)。
 
+## Ubuntu / Linux 版
+
+同一套源码通过 `cfg` 条件编译同时支持 Windows 与 Ubuntu（Linux），Linux 下各模块位于 `FanControlFlatRust/src/linux/`，界面与 Windows 版保持一致。
+
+```bash
+cd FanControlFlatRust
+cargo build --release          # 产物：target/release/FeiHuoLiuXing
+./package_ubuntu.sh            # 生成 dist/ubuntu/FeiHuoLiuXing_<版本>_amd64.deb 与便携二进制
+sudo apt install ./dist/ubuntu/FeiHuoLiuXing_<版本>_amd64.deb
+```
+
+- **自动适配 Ubuntu 软件商店**：启动时读取 `/etc/os-release` 识别发行版，Linux 版自动加载内置 Ubuntu 软件目录（`resources/store_ubuntu.json`，68 款软件），按条目类型调用 `apt` / `snap` / `flatpak` 安装、更新与检测已安装状态，非 root 时通过 `pkexec` 提权。
+- **系统信息**：从 sysfs / procfs 读取温度、风扇、负载、CPU / 主板 / 内存 / 显卡 / 硬盘信息；硬盘健康可选调用 `smartctl`。
+- **软件卸载 / 开机启动 / 垃圾清理**：分别基于 dpkg / snap / flatpak、`~/.config/autostart` 与 `/etc/xdg/autostart`、`/tmp` 与 `~/.cache` 等 Linux 路径实现。
+- **与 Windows 版的差异**：不支持风扇 PWM 调速（只读）、无系统托盘、性能跑分跳过 GPU 项；详见 `FanControlFlatRust/linux/README.md`。
+
+> Linux 适配尚未在 Windows 上回归实际打包，但已通过 `cargo check --target x86_64-pc-windows-msvc` 编译检查。
+
 ## 注意事项
 
 - 依赖内嵌 WinRing0 驱动（`resources/WinRing0x64.sys`，运行期释放为 `R0FeiHuoLiuXing.sys`），部分杀软可能报毒，属驱动级硬件访问的常见误报。

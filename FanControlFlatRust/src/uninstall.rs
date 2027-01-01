@@ -467,6 +467,8 @@ pub struct CleanOutcome {
     pub backup_dir: Option<String>,
     pub backup_count: usize,
     pub cleaned_paths: Vec<String>,
+    /// 仍被占用、已排入系统重启删除队列的残留项（重启后自动消失）
+    pub pending_reboot: Vec<String>,
 }
 
 struct Keys {
@@ -1392,19 +1394,156 @@ pub fn scan_residues(app: &InstalledApp) -> ResidueReport {
 
 // ======================= Cleaning =======================
 
-fn remove_path(path: &Path) -> Result<(), String> {
-    let meta = std::fs::symlink_metadata(path).map_err(|e| format!("无法读取：{}", e))?;
+const ERROR_ACCESS_DENIED: i32 = 5;
+const ERROR_SHARING_VIOLATION: i32 = 32;
+const ERROR_LOCK_VIOLATION: i32 = 33;
+const MOVEFILE_DELAY_UNTIL_REBOOT: u32 = 0x4;
+
+/// 被占用 / 拒绝访问这类“暂时删不掉”的错误，值得重试或排到重启后处理。
+fn is_busy_error(e: &std::io::Error) -> bool {
+    matches!(
+        e.raw_os_error(),
+        Some(ERROR_ACCESS_DENIED) | Some(ERROR_SHARING_VIOLATION) | Some(ERROR_LOCK_VIOLATION)
+    )
+}
+
+fn remove_path_once(path: &Path) -> std::io::Result<()> {
+    let meta = std::fs::symlink_metadata(path)?;
     let ft = meta.file_type();
     if ft.is_symlink() {
         if meta.is_dir() {
-            std::fs::remove_dir(path).map_err(|e| e.to_string())
+            std::fs::remove_dir(path)
         } else {
-            std::fs::remove_file(path).map_err(|e| e.to_string())
+            std::fs::remove_file(path)
         }
     } else if ft.is_dir() {
-        std::fs::remove_dir_all(path).map_err(|e| e.to_string())
+        std::fs::remove_dir_all(path)
     } else {
-        std::fs::remove_file(path).map_err(|e| e.to_string())
+        std::fs::remove_file(path)
+    }
+}
+
+/// 清除只读属性（部分残留文件/目录带只读位，直接删除会报拒绝访问）。
+fn clear_readonly_tree(path: &Path) {
+    let Ok(meta) = std::fs::symlink_metadata(path) else {
+        return;
+    };
+    if meta.file_type().is_symlink() {
+        return;
+    }
+    if meta.is_dir() {
+        if let Ok(rd) = std::fs::read_dir(path) {
+            for entry in rd.flatten() {
+                clear_readonly_tree(&entry.path());
+            }
+        }
+    }
+    if meta.permissions().readonly() {
+        let mut perms = meta.permissions();
+        perms.set_readonly(false);
+        let _ = std::fs::set_permissions(path, perms);
+    }
+}
+
+/// 普通删除：遇到占用/拒绝访问时先清只读位，再退避重试几次
+/// （刚卸载完的程序、外壳扩展可能还映射着目录里的 DLL，卸载器一退出就能删掉）。
+fn remove_path(path: &Path) -> std::io::Result<()> {
+    const RETRY_DELAYS_MS: [u64; 5] = [0, 200, 400, 800, 1600];
+    let mut last: Option<std::io::Error> = None;
+    for (i, delay) in RETRY_DELAYS_MS.iter().enumerate() {
+        if *delay > 0 {
+            std::thread::sleep(std::time::Duration::from_millis(*delay));
+        }
+        match remove_path_once(path) {
+            Ok(()) => return Ok(()),
+            Err(e) => {
+                if e.kind() == std::io::ErrorKind::NotFound {
+                    return Ok(());
+                }
+                let busy = is_busy_error(&e);
+                if i == 0 {
+                    clear_readonly_tree(path);
+                }
+                last = Some(e);
+                if !busy {
+                    break;
+                }
+            }
+        }
+    }
+    Err(last.unwrap_or_else(|| std::io::Error::other("删除失败")))
+}
+
+/// 把单个路径登记为“重启后删除”（写入系统 PendingFileRenameOperations）。
+fn schedule_delete_on_reboot(path: &Path) -> std::io::Result<()> {
+    let wide = win::wide(&path.to_string_lossy());
+    let ok = unsafe { win::MoveFileExW(wide.as_ptr(), std::ptr::null(), MOVEFILE_DELAY_UNTIL_REBOOT) };
+    if ok != 0 {
+        Ok(())
+    } else {
+        Err(std::io::Error::from_raw_os_error(unsafe { win::GetLastError() } as i32))
+    }
+}
+
+/// 仍然删不掉的残留：能删的继续删，被占用的文件/空目录逐个排入系统重启删除队列
+/// （先子项后目录，保证系统在下次启动早期按顺序删除）。`queued` 返回排队数量。
+fn defer_locked_entries(path: &Path, queued: &mut usize) -> std::io::Result<()> {
+    let meta = match std::fs::symlink_metadata(path) {
+        Ok(m) => m,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+        Err(e) => return Err(e),
+    };
+    let ft = meta.file_type();
+    if ft.is_symlink() || !ft.is_dir() {
+        let res = if ft.is_symlink() && meta.is_dir() {
+            std::fs::remove_dir(path)
+        } else {
+            std::fs::remove_file(path)
+        };
+        return match res {
+            Ok(()) => Ok(()),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+            Err(_) => {
+                schedule_delete_on_reboot(path)?;
+                *queued += 1;
+                Ok(())
+            }
+        };
+    }
+    match std::fs::read_dir(path) {
+        Ok(rd) => {
+            for entry in rd.flatten() {
+                defer_locked_entries(&entry.path(), queued)?;
+            }
+        }
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+        Err(_) => {
+            schedule_delete_on_reboot(path)?;
+            *queued += 1;
+            return Ok(());
+        }
+    }
+    match std::fs::remove_dir(path) {
+        Ok(()) => Ok(()),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        Err(_) => {
+            schedule_delete_on_reboot(path)?;
+            *queued += 1;
+            Ok(())
+        }
+    }
+}
+
+fn describe_remove_error(e: &std::io::Error) -> String {
+    let hint = match e.raw_os_error() {
+        Some(ERROR_ACCESS_DENIED) => "拒绝访问，文件可能仍被其他程序占用或受保护",
+        Some(ERROR_SHARING_VIOLATION) | Some(ERROR_LOCK_VIOLATION) => "文件正被其他程序占用",
+        _ => "",
+    };
+    if hint.is_empty() {
+        e.to_string()
+    } else {
+        format!("{}（{}）", hint, e)
     }
 }
 
@@ -1474,7 +1613,28 @@ pub fn clean_residues(items: &[ResidueItem]) -> CleanOutcome {
                         outcome.cleaned_paths.push(item.display.clone());
                     }
                     Err(e) => {
-                        outcome.failed.push((item.display.clone(), e));
+                        // 重试后仍删不掉（典型：刚卸载的程序/外壳扩展还映射着残留 DLL）：
+                        // 能删的先删，删不掉的排到系统重启后自动删除，不再当作硬失败。
+                        let mut queued = 0usize;
+                        match defer_locked_entries(path, &mut queued) {
+                            Ok(()) if queued == 0 => {
+                                removed_roots.push(norm);
+                                outcome.removed += 1;
+                                outcome.cleaned_paths.push(item.display.clone());
+                            }
+                            Ok(()) => {
+                                removed_roots.push(norm);
+                                outcome.pending_reboot.push(item.display.clone());
+                            }
+                            Err(e2) => outcome.failed.push((
+                                item.display.clone(),
+                                format!(
+                                    "{}；登记重启后删除也失败：{}",
+                                    describe_remove_error(&e),
+                                    describe_remove_error(&e2)
+                                ),
+                            )),
+                        }
                     }
                 }
             }

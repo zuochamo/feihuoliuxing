@@ -1,5 +1,5 @@
 {
-    "version":  "0.2.06",
-    "file":  "FeiHuoLiuXing_Setup_0.2.06.exe",
-    "notes":  "软件商店新增「AI 工具」分类，收录 WorkBuddy、Qoder、Trae CN、Cursor、Claude、Claude Code、ChatGPT、Codex CLI、Antigravity、Kimi、豆包等 17 款热门 AI 智能体与工具。"
+  "version": "0.2.07",
+  "file": "FeiHuoLiuXing_Setup_0.2.07.exe",
+  "notes": "修复软件卸载残留清理在文件被占用时提示「拒绝访问」而失败的问题：自动清只读位并重试，仍被占用的残留安排到重启后自动删除；同时包含 Ubuntu/Linux 版适配，软件商店支持校验和与备用下载源兜底安装、更新。"
 }

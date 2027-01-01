@@ -344,6 +344,7 @@ pub fn cover_uv(tex: Vec2, area: Vec2) -> Rect {
     }
 }
 
+#[cfg(windows)]
 #[repr(C)]
 struct OpenFileNameW {
     lStructSize: u32,
@@ -371,16 +372,19 @@ struct OpenFileNameW {
     FlagsEx: u32,
 }
 
+#[cfg(windows)]
 #[link(name = "comdlg32")]
 extern "system" {
     fn GetOpenFileNameW(ofn: *mut OpenFileNameW) -> i32;
 }
 
+#[cfg(windows)]
 #[link(name = "ole32")]
 extern "system" {
     fn CoInitializeEx(reserved: *mut c_void, coinit: u32) -> i32;
 }
 
+#[cfg(windows)]
 pub fn pick_image() -> Option<String> {
     unsafe {
         CoInitializeEx(std::ptr::null_mut(), 0x2);
@@ -426,4 +430,24 @@ pub fn pick_image() -> Option<String> {
             Some(s)
         }
     }
+}
+
+#[cfg(not(windows))]
+pub fn pick_image() -> Option<String> {
+    // Linux 下优先使用 zenity / kdialog 的文件选择对话框。
+    for (bin, args) in [
+        ("zenity", vec!["--file-selection", "--title=选择壁纸图片", "--file-filter=图片文件 | *.png *.jpg *.jpeg *.bmp"]),
+        ("kdialog", vec!["--getopenfilename", ".", "*.png *.jpg *.jpeg *.bmp"]),
+    ] {
+        if let Ok(out) = std::process::Command::new(bin).args(&args).output() {
+            if out.status.success() {
+                let s = String::from_utf8_lossy(&out.stdout).trim().to_string();
+                if !s.is_empty() {
+                    return Some(s);
+                }
+            }
+            return None;
+        }
+    }
+    None
 }

@@ -123,6 +123,7 @@ extern "system" {
     pub fn FreeLibrary(module: Handle) -> i32;
     pub fn GetSystemTimeAsFileTime(ft: *mut FileTime);
     pub fn GetSystemFirmwareTable(provider: u32, id: u32, buf: *mut c_void, size: u32) -> u32;
+    pub fn MoveFileExW(from: *const u16, to: *const u16, flags: u32) -> i32;
 }
 
 pub fn sleep_ms(ms: u32) {

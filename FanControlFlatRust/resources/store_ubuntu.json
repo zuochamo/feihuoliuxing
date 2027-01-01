@@ -1,0 +1,1247 @@
+[
+ {
+  "id": "ubuntu-ollama",
+  "name": "Ollama",
+  "publisher": "Ollama",
+  "category": "AI 工具",
+  "size": "约 1.5 GB",
+  "desc": "一键在本地运行 Llama、Qwen、DeepSeek 等大模型，自带命令行与 REST 接口。",
+  "homepage": "https://ollama.com",
+  "download_url": "",
+  "file_name": "",
+  "silent_args": "",
+  "winget": "ollama",
+  "keywords": [
+   "ollama"
+  ],
+  "color": "#52D273",
+  "manager": "snap"
+ },
+ {
+  "id": "ubuntu-anythingllm",
+  "name": "AnythingLLM",
+  "publisher": "Mintplex Labs",
+  "category": "AI 工具",
+  "size": "约 350 MB",
+  "desc": "开箱即用的本地知识库与大模型聊天桌面应用，支持接入 Ollama 与 OpenAI。",
+  "homepage": "https://anythingllm.com",
+  "download_url": "",
+  "file_name": "",
+  "silent_args": "",
+  "winget": "anythingllm",
+  "keywords": [
+   "anythingllm"
+  ],
+  "color": "#6C5CE7",
+  "manager": "snap"
+ },
+ {
+  "id": "ubuntu-cherrystudio",
+  "name": "Cherry Studio",
+  "publisher": "Cherry Studio",
+  "category": "AI 工具",
+  "size": "约 180 MB",
+  "desc": "支持多模型服务商的桌面 AI 客户端，内置助手、知识库与联网搜索。",
+  "homepage": "https://www.cherry-ai.com",
+  "download_url": "",
+  "file_name": "",
+  "silent_args": "",
+  "winget": "cherry-studio",
+  "keywords": [
+   "cherry-studio",
+   "cherrystudio"
+  ],
+  "color": "#E84393",
+  "manager": "snap"
+ },
+ {
+  "id": "ubuntu-firefox",
+  "name": "Firefox",
+  "publisher": "Mozilla",
+  "category": "浏览器",
+  "size": "约 250 MB",
+  "desc": "Ubuntu 默认浏览器，注重隐私保护与开源生态，支持多平台账号同步。",
+  "homepage": "https://www.mozilla.org/firefox/",
+  "download_url": "",
+  "file_name": "",
+  "silent_args": "",
+  "winget": "firefox",
+  "keywords": [
+   "firefox"
+  ],
+  "color": "#FF7139",
+  "manager": "apt"
+ },
+ {
+  "id": "ubuntu-chromium",
+  "name": "Chromium",
+  "publisher": "Chromium 项目",
+  "category": "浏览器",
+  "size": "约 300 MB",
+  "desc": "开源浏览器内核，兼容 Chrome 扩展与书签，Ubuntu 上以 Snap 形式分发。",
+  "homepage": "https://www.chromium.org/",
+  "download_url": "",
+  "file_name": "",
+  "silent_args": "",
+  "winget": "chromium",
+  "keywords": [
+   "chromium",
+   "chromium-browser"
+  ],
+  "color": "#4285F4",
+  "manager": "snap"
+ },
+ {
+  "id": "ubuntu-epiphany",
+  "name": "GNOME Web",
+  "publisher": "GNOME 项目",
+  "category": "浏览器",
+  "size": "约 10 MB",
+  "desc": "GNOME 桌面自带轻量浏览器，基于 WebKit，资源占用低。",
+  "homepage": "https://wiki.gnome.org/Apps/Web",
+  "download_url": "",
+  "file_name": "",
+  "silent_args": "",
+  "winget": "epiphany-browser",
+  "keywords": [
+   "epiphany-browser",
+   "epiphany"
+  ],
+  "color": "#4A86E8",
+  "manager": "apt"
+ },
+ {
+  "id": "ubuntu-falkon",
+  "name": "Falkon",
+  "publisher": "KDE 社区",
+  "category": "浏览器",
+  "size": "约 25 MB",
+  "desc": "基于 Qt WebEngine 的轻量浏览器，适合 KDE 桌面环境。",
+  "homepage": "https://www.falkon.org/",
+  "download_url": "",
+  "file_name": "",
+  "silent_args": "",
+  "winget": "falkon",
+  "keywords": [
+   "falkon"
+  ],
+  "color": "#1D99F3",
+  "manager": "apt"
+ },
+ {
+  "id": "ubuntu-7zip",
+  "name": "7-Zip",
+  "publisher": "Igor Pavlov",
+  "category": "压缩解压",
+  "size": "约 5 MB",
+  "desc": "支持 7z、ZIP、RAR、ISO 等主流压缩格式的命令行与图形工具。",
+  "homepage": "https://www.7-zip.org/",
+  "download_url": "",
+  "file_name": "",
+  "silent_args": "",
+  "winget": "p7zip-full",
+  "keywords": [
+   "p7zip-full",
+   "p7zip",
+   "7zip"
+  ],
+  "color": "#1E8E3E",
+  "manager": "apt"
+ },
+ {
+  "id": "ubuntu-file-roller",
+  "name": "归档管理器",
+  "publisher": "GNOME 项目",
+  "category": "压缩解压",
+  "size": "约 6 MB",
+  "desc": "GNOME 自带图形化解压工具，支持 zip、rar、7z、tar 等常见格式。",
+  "homepage": "https://gitlab.gnome.org/GNOME/file-roller",
+  "download_url": "",
+  "file_name": "",
+  "silent_args": "",
+  "winget": "file-roller",
+  "keywords": [
+   "file-roller"
+  ],
+  "color": "#FA8C16",
+  "manager": "apt"
+ },
+ {
+  "id": "ubuntu-unrar",
+  "name": "UnRAR",
+  "publisher": "RARLAB",
+  "category": "压缩解压",
+  "size": "约 1 MB",
+  "desc": "RAR 压缩包解压工具，支持分卷与加密压缩包。",
+  "homepage": "https://www.rarlab.com/",
+  "download_url": "",
+  "file_name": "",
+  "silent_args": "",
+  "winget": "unrar",
+  "keywords": [
+   "unrar"
+  ],
+  "color": "#9B59B6",
+  "manager": "apt"
+ },
+ {
+  "id": "ubuntu-peazip",
+  "name": "PeaZip",
+  "publisher": "Giorgio Tani",
+  "category": "压缩解压",
+  "size": "约 40 MB",
+  "desc": "开源跨平台压缩软件，图形界面友好，支持 200 多种压缩格式。",
+  "homepage": "https://peazip.github.io/",
+  "download_url": "",
+  "file_name": "",
+  "silent_args": "",
+  "winget": "peazip",
+  "keywords": [
+   "peazip"
+  ],
+  "color": "#27AE60",
+  "manager": "snap"
+ },
+ {
+  "id": "ubuntu-vlc",
+  "name": "VLC 媒体播放器",
+  "publisher": "VideoLAN",
+  "category": "影音播放",
+  "size": "约 60 MB",
+  "desc": "全能媒体播放器，几乎支持所有音视频格式，无需额外解码包。",
+  "homepage": "https://www.videolan.org/vlc/",
+  "download_url": "",
+  "file_name": "",
+  "silent_args": "",
+  "winget": "vlc",
+  "keywords": [
+   "vlc"
+  ],
+  "color": "#FF8800",
+  "manager": "apt"
+ },
+ {
+  "id": "ubuntu-mpv",
+  "name": "mpv",
+  "publisher": "mpv 社区",
+  "category": "影音播放",
+  "size": "约 15 MB",
+  "desc": "高性能命令行播放器，画质出色、占用低，适合搭配前端使用。",
+  "homepage": "https://mpv.io/",
+  "download_url": "",
+  "file_name": "",
+  "silent_args": "",
+  "winget": "mpv",
+  "keywords": [
+   "mpv"
+  ],
+  "color": "#F5C518",
+  "manager": "apt"
+ },
+ {
+  "id": "ubuntu-audacity",
+  "name": "Audacity",
+  "publisher": "Audacity 团队",
+  "category": "影音播放",
+  "size": "约 50 MB",
+  "desc": "开源音频录制与编辑软件，支持多轨剪辑与降噪处理。",
+  "homepage": "https://www.audacityteam.org/",
+  "download_url": "",
+  "file_name": "",
+  "silent_args": "",
+  "winget": "audacity",
+  "keywords": [
+   "audacity"
+  ],
+  "color": "#1E90FF",
+  "manager": "apt"
+ },
+ {
+  "id": "ubuntu-handbrake",
+  "name": "HandBrake",
+  "publisher": "HandBrake 团队",
+  "category": "影音播放",
+  "size": "约 45 MB",
+  "desc": "开源视频转码工具，支持 GPU 加速与批量压缩。",
+  "homepage": "https://handbrake.fr/",
+  "download_url": "",
+  "file_name": "",
+  "silent_args": "",
+  "winget": "handbrake",
+  "keywords": [
+   "handbrake"
+  ],
+  "color": "#E67E22",
+  "manager": "apt"
+ },
+ {
+  "id": "ubuntu-obs",
+  "name": "OBS Studio",
+  "publisher": "OBS 项目",
+  "category": "影音播放",
+  "size": "约 250 MB",
+  "desc": "专业直播与录屏软件，支持多场景切换与硬件编码。",
+  "homepage": "https://obsproject.com/",
+  "download_url": "",
+  "file_name": "",
+  "silent_args": "",
+  "winget": "obs-studio",
+  "keywords": [
+   "obs-studio"
+  ],
+  "color": "#302E31",
+  "manager": "apt"
+ },
+ {
+  "id": "ubuntu-spotify",
+  "name": "Spotify",
+  "publisher": "Spotify AB",
+  "category": "影音播放",
+  "size": "约 330 MB",
+  "desc": "全球流行的在线音乐流媒体客户端，支持离线下载与歌单同步。",
+  "homepage": "https://www.spotify.com/",
+  "download_url": "",
+  "file_name": "",
+  "silent_args": "",
+  "winget": "spotify",
+  "keywords": [
+   "spotify"
+  ],
+  "color": "#1DB954",
+  "manager": "snap"
+ },
+ {
+  "id": "ubuntu-kdenlive",
+  "name": "Kdenlive",
+  "publisher": "KDE 社区",
+  "category": "影音播放",
+  "size": "约 120 MB",
+  "desc": "开源非线性视频剪辑软件，适合制作宣传片与教程视频。",
+  "homepage": "https://kdenlive.org/",
+  "download_url": "",
+  "file_name": "",
+  "silent_args": "",
+  "winget": "kdenlive",
+  "keywords": [
+   "kdenlive"
+  ],
+  "color": "#4A90D9",
+  "manager": "apt"
+ },
+ {
+  "id": "ubuntu-rhythmbox",
+  "name": "Rhythmbox",
+  "publisher": "GNOME 项目",
+  "category": "影音播放",
+  "size": "约 15 MB",
+  "desc": "GNOME 默认音乐播放器，支持本地曲库与网络电台。",
+  "homepage": "https://wiki.gnome.org/Apps/Rhythmbox",
+  "download_url": "",
+  "file_name": "",
+  "silent_args": "",
+  "winget": "rhythmbox",
+  "keywords": [
+   "rhythmbox"
+  ],
+  "color": "#E74C3C",
+  "manager": "apt"
+ },
+ {
+  "id": "ubuntu-discord",
+  "name": "Discord",
+  "publisher": "Discord Inc.",
+  "category": "社交通讯",
+  "size": "约 280 MB",
+  "desc": "游戏与社区语音聊天应用，支持频道、屏幕共享与语音通话。",
+  "homepage": "https://discord.com/",
+  "download_url": "",
+  "file_name": "",
+  "silent_args": "",
+  "winget": "discord",
+  "keywords": [
+   "discord"
+  ],
+  "color": "#5865F2",
+  "manager": "snap"
+ },
+ {
+  "id": "ubuntu-telegram",
+  "name": "Telegram Desktop",
+  "publisher": "Telegram FZ-LLC",
+  "category": "社交通讯",
+  "size": "约 80 MB",
+  "desc": "快速安全的即时通讯客户端，支持云同步、群组与频道。",
+  "homepage": "https://desktop.telegram.org/",
+  "download_url": "",
+  "file_name": "",
+  "silent_args": "",
+  "winget": "telegram-desktop",
+  "keywords": [
+   "telegram-desktop",
+   "telegram"
+  ],
+  "color": "#2AABEE",
+  "manager": "snap"
+ },
+ {
+  "id": "ubuntu-slack",
+  "name": "Slack",
+  "publisher": "Slack Technologies",
+  "category": "社交通讯",
+  "size": "约 220 MB",
+  "desc": "团队协作沟通工具，提供频道消息、文件共享与视频会议。",
+  "homepage": "https://slack.com/",
+  "download_url": "",
+  "file_name": "",
+  "silent_args": "",
+  "winget": "slack",
+  "keywords": [
+   "slack"
+  ],
+  "color": "#4A154B",
+  "manager": "snap"
+ },
+ {
+  "id": "ubuntu-thunderbird",
+  "name": "Thunderbird",
+  "publisher": "Mozilla",
+  "category": "社交通讯",
+  "size": "约 200 MB",
+  "desc": "开源邮件客户端，支持多邮箱账号、日历与加密邮件。",
+  "homepage": "https://www.thunderbird.net/",
+  "download_url": "",
+  "file_name": "",
+  "silent_args": "",
+  "winget": "thunderbird",
+  "keywords": [
+   "thunderbird"
+  ],
+  "color": "#0A84FF",
+  "manager": "apt"
+ },
+ {
+  "id": "ubuntu-rocketchat",
+  "name": "Rocket.Chat",
+  "publisher": "Rocket.Chat",
+  "category": "社交通讯",
+  "size": "约 180 MB",
+  "desc": "可私有化部署的团队聊天与协作平台。",
+  "homepage": "https://rocket.chat/",
+  "download_url": "",
+  "file_name": "",
+  "silent_args": "",
+  "winget": "rocketchat",
+  "keywords": [
+   "rocketchat"
+  ],
+  "color": "#F5455C",
+  "manager": "snap"
+ },
+ {
+  "id": "ubuntu-libreoffice",
+  "name": "LibreOffice",
+  "publisher": "文档基金会",
+  "category": "办公效率",
+  "size": "约 450 MB",
+  "desc": "开源办公套件，包含文字、表格、演示、绘图与数据库，兼容 Office 格式。",
+  "homepage": "https://www.libreoffice.org/",
+  "download_url": "",
+  "file_name": "",
+  "silent_args": "",
+  "winget": "libreoffice",
+  "keywords": [
+   "libreoffice",
+   "libreoffice-writer",
+   "libreoffice-calc"
+  ],
+  "color": "#2C7A3F",
+  "manager": "apt"
+ },
+ {
+  "id": "ubuntu-onlyoffice",
+  "name": "OnlyOffice",
+  "publisher": "Ascensio System",
+  "category": "办公效率",
+  "size": "约 700 MB",
+  "desc": "开源办公套件，对 Office 文档格式兼容性优秀，支持协同编辑。",
+  "homepage": "https://www.onlyoffice.com/",
+  "download_url": "",
+  "file_name": "",
+  "silent_args": "",
+  "winget": "onlyoffice-desktopeditors",
+  "keywords": [
+   "onlyoffice-desktopeditors",
+   "onlyoffice"
+  ],
+  "color": "#FF6B00",
+  "manager": "snap"
+ },
+ {
+  "id": "ubuntu-obsidian",
+  "name": "Obsidian",
+  "publisher": "Obsidian",
+  "category": "办公效率",
+  "size": "约 150 MB",
+  "desc": "基于 Markdown 的本地双链笔记与知识库工具。",
+  "homepage": "https://obsidian.md/",
+  "download_url": "",
+  "file_name": "",
+  "silent_args": "",
+  "winget": "obsidian",
+  "keywords": [
+   "obsidian"
+  ],
+  "color": "#7C3AED",
+  "manager": "snap"
+ },
+ {
+  "id": "ubuntu-calibre",
+  "name": "Calibre",
+  "publisher": "Calibre",
+  "category": "办公效率",
+  "size": "约 180 MB",
+  "desc": "电子书管理工具，支持格式转换、阅读与元数据编辑。",
+  "homepage": "https://calibre-ebook.com/",
+  "download_url": "",
+  "file_name": "",
+  "silent_args": "",
+  "winget": "calibre",
+  "keywords": [
+   "calibre"
+  ],
+  "color": "#A0522D",
+  "manager": "apt"
+ },
+ {
+  "id": "ubuntu-typora-none",
+  "name": "PDF 工具箱 (Poppler)",
+  "publisher": "Poppler 项目",
+  "category": "办公效率",
+  "size": "约 5 MB",
+  "desc": "PDF 查看与命令行工具箱，支持合并、拆分与文本提取。",
+  "homepage": "https://poppler.freedesktop.org/",
+  "download_url": "",
+  "file_name": "",
+  "silent_args": "",
+  "winget": "poppler-utils",
+  "keywords": [
+   "poppler-utils"
+  ],
+  "color": "#E74C3C",
+  "manager": "apt"
+ },
+ {
+  "id": "ubuntu-gimp",
+  "name": "GIMP",
+  "publisher": "GIMP 团队",
+  "category": "图形图像",
+  "size": "约 280 MB",
+  "desc": "开源图像编辑软件，功能覆盖抠图、调色、图层与滤镜。",
+  "homepage": "https://www.gimp.org/",
+  "download_url": "",
+  "file_name": "",
+  "silent_args": "",
+  "winget": "gimp",
+  "keywords": [
+   "gimp"
+  ],
+  "color": "#5C5543",
+  "manager": "apt"
+ },
+ {
+  "id": "ubuntu-inkscape",
+  "name": "Inkscape",
+  "publisher": "Inkscape 团队",
+  "category": "图形图像",
+  "size": "约 220 MB",
+  "desc": "开源矢量绘图软件，适合制作 Logo、图标与排版设计。",
+  "homepage": "https://inkscape.org/",
+  "download_url": "",
+  "file_name": "",
+  "silent_args": "",
+  "winget": "inkscape",
+  "keywords": [
+   "inkscape"
+  ],
+  "color": "#5B8C5A",
+  "manager": "apt"
+ },
+ {
+  "id": "ubuntu-krita",
+  "name": "Krita",
+  "publisher": "KDE 社区",
+  "category": "图形图像",
+  "size": "约 350 MB",
+  "desc": "开源数字绘画软件，适合插画、概念设计与漫画绘制。",
+  "homepage": "https://krita.org/",
+  "download_url": "",
+  "file_name": "",
+  "silent_args": "",
+  "winget": "krita",
+  "keywords": [
+   "krita"
+  ],
+  "color": "#E83E8C",
+  "manager": "apt"
+ },
+ {
+  "id": "ubuntu-blender",
+  "name": "Blender",
+  "publisher": "Blender 基金会",
+  "category": "图形图像",
+  "size": "约 550 MB",
+  "desc": "开源三维建模、渲染与动画制作软件。",
+  "homepage": "https://www.blender.org/",
+  "download_url": "",
+  "file_name": "",
+  "silent_args": "",
+  "winget": "blender",
+  "keywords": [
+   "blender"
+  ],
+  "color": "#E87D0D",
+  "manager": "apt"
+ },
+ {
+  "id": "ubuntu-darktable",
+  "name": "darktable",
+  "publisher": "darktable 团队",
+  "category": "图形图像",
+  "size": "约 100 MB",
+  "desc": "开源摄影后期 RAW 处理与照片管理软件。",
+  "homepage": "https://www.darktable.org/",
+  "download_url": "",
+  "file_name": "",
+  "silent_args": "",
+  "winget": "darktable",
+  "keywords": [
+   "darktable"
+  ],
+  "color": "#4B8BBE",
+  "manager": "apt"
+ },
+ {
+  "id": "ubuntu-flameshot",
+  "name": "Flameshot",
+  "publisher": "Flameshot 项目",
+  "category": "图形图像",
+  "size": "约 10 MB",
+  "desc": "开源截图与标注工具，支持区域截图、快捷键与一键上传。",
+  "homepage": "https://flameshot.org/",
+  "download_url": "",
+  "file_name": "",
+  "silent_args": "",
+  "winget": "flameshot",
+  "keywords": [
+   "flameshot"
+  ],
+  "color": "#F39C12",
+  "manager": "apt"
+ },
+ {
+  "id": "ubuntu-imagemagick",
+  "name": "ImageMagick",
+  "publisher": "ImageMagick 工作室",
+  "category": "图形图像",
+  "size": "约 15 MB",
+  "desc": "强大的命令行图像处理工具，支持批量格式转换与图片处理。",
+  "homepage": "https://imagemagick.org/",
+  "download_url": "",
+  "file_name": "",
+  "silent_args": "",
+  "winget": "imagemagick",
+  "keywords": [
+   "imagemagick"
+  ],
+  "color": "#8E44AD",
+  "manager": "apt"
+ },
+ {
+  "id": "ubuntu-wireshark",
+  "name": "Wireshark",
+  "publisher": "Wireshark 基金会",
+  "category": "网络工具",
+  "size": "约 120 MB",
+  "desc": "开源网络抓包与协议分析工具，网络排障必备。",
+  "homepage": "https://www.wireshark.org/",
+  "download_url": "",
+  "file_name": "",
+  "silent_args": "",
+  "winget": "wireshark",
+  "keywords": [
+   "wireshark"
+  ],
+  "color": "#1679A7",
+  "manager": "apt"
+ },
+ {
+  "id": "ubuntu-filezilla",
+  "name": "FileZilla",
+  "publisher": "FileZilla",
+  "category": "网络工具",
+  "size": "约 30 MB",
+  "desc": "开源 FTP / SFTP 客户端，支持断点续传与站点管理。",
+  "homepage": "https://filezilla-project.org/",
+  "download_url": "",
+  "file_name": "",
+  "silent_args": "",
+  "winget": "filezilla",
+  "keywords": [
+   "filezilla"
+  ],
+  "color": "#BF0000",
+  "manager": "apt"
+ },
+ {
+  "id": "ubuntu-qbittorrent",
+  "name": "qBittorrent",
+  "publisher": "qBittorrent 项目",
+  "category": "网络工具",
+  "size": "约 30 MB",
+  "desc": "开源 BT 下载软件，界面简洁、无广告，支持 RSS 与远程控制。",
+  "homepage": "https://www.qbittorrent.org/",
+  "download_url": "",
+  "file_name": "",
+  "silent_args": "",
+  "winget": "qbittorrent",
+  "keywords": [
+   "qbittorrent"
+  ],
+  "color": "#2F67B2",
+  "manager": "apt"
+ },
+ {
+  "id": "ubuntu-transmission",
+  "name": "Transmission",
+  "publisher": "Transmission 项目",
+  "category": "网络工具",
+  "size": "约 10 MB",
+  "desc": "轻量 BT 下载工具，Ubuntu 默认集成，占用资源极低。",
+  "homepage": "https://transmissionbt.com/",
+  "download_url": "",
+  "file_name": "",
+  "silent_args": "",
+  "winget": "transmission-gtk",
+  "keywords": [
+   "transmission-gtk",
+   "transmission"
+  ],
+  "color": "#D9534F",
+  "manager": "apt"
+ },
+ {
+  "id": "ubuntu-remmina",
+  "name": "Remmina",
+  "publisher": "Remmina 项目",
+  "category": "网络工具",
+  "size": "约 20 MB",
+  "desc": "远程桌面客户端，支持 RDP、VNC、SSH 与 X2Go 协议。",
+  "homepage": "https://remmina.org/",
+  "download_url": "",
+  "file_name": "",
+  "silent_args": "",
+  "winget": "remmina",
+  "keywords": [
+   "remmina"
+  ],
+  "color": "#1ABC9C",
+  "manager": "apt"
+ },
+ {
+  "id": "ubuntu-nmap",
+  "name": "Nmap",
+  "publisher": "Nmap 项目",
+  "category": "网络工具",
+  "size": "约 25 MB",
+  "desc": "开源网络扫描与安全审计工具。",
+  "homepage": "https://nmap.org/",
+  "download_url": "",
+  "file_name": "",
+  "silent_args": "",
+  "winget": "nmap",
+  "keywords": [
+   "nmap"
+  ],
+  "color": "#2C3E50",
+  "manager": "apt"
+ },
+ {
+  "id": "ubuntu-htop",
+  "name": "htop",
+  "publisher": "htop 项目",
+  "category": "系统工具",
+  "size": "约 1 MB",
+  "desc": "交互式进程查看器，实时展示 CPU、内存与进程负载。",
+  "homepage": "https://htop.dev/",
+  "download_url": "",
+  "file_name": "",
+  "silent_args": "",
+  "winget": "htop",
+  "keywords": [
+   "htop"
+  ],
+  "color": "#2ECC71",
+  "manager": "apt"
+ },
+ {
+  "id": "ubuntu-btop",
+  "name": "btop++",
+  "publisher": "btop 项目",
+  "category": "系统工具",
+  "size": "约 3 MB",
+  "desc": "高颜值命令行系统监控工具，可监控 CPU、内存、磁盘与网络。",
+  "homepage": "https://github.com/aristocratos/btop",
+  "download_url": "",
+  "file_name": "",
+  "silent_args": "",
+  "winget": "btop",
+  "keywords": [
+   "btop"
+  ],
+  "color": "#16A085",
+  "manager": "apt"
+ },
+ {
+  "id": "ubuntu-gparted",
+  "name": "GParted",
+  "publisher": "GParted 项目",
+  "category": "系统工具",
+  "size": "约 15 MB",
+  "desc": "图形化磁盘分区管理工具，支持调整、创建与格式化分区。",
+  "homepage": "https://gparted.org/",
+  "download_url": "",
+  "file_name": "",
+  "silent_args": "",
+  "winget": "gparted",
+  "keywords": [
+   "gparted"
+  ],
+  "color": "#3498DB",
+  "manager": "apt"
+ },
+ {
+  "id": "ubuntu-bleachbit",
+  "name": "BleachBit",
+  "publisher": "BleachBit",
+  "category": "系统工具",
+  "size": "约 5 MB",
+  "desc": "开源系统清理工具，可清理缓存、临时文件与磁盘垃圾。",
+  "homepage": "https://www.bleachbit.org/",
+  "download_url": "",
+  "file_name": "",
+  "silent_args": "",
+  "winget": "bleachbit",
+  "keywords": [
+   "bleachbit"
+  ],
+  "color": "#27AE60",
+  "manager": "apt"
+ },
+ {
+  "id": "ubuntu-timeshift",
+  "name": "Timeshift",
+  "publisher": "TJ 团队",
+  "category": "系统工具",
+  "size": "约 10 MB",
+  "desc": "系统快照备份与还原工具，类似 Windows 系统还原点。",
+  "homepage": "https://github.com/linuxmint/timeshift",
+  "download_url": "",
+  "file_name": "",
+  "silent_args": "",
+  "winget": "timeshift",
+  "keywords": [
+   "timeshift"
+  ],
+  "color": "#2980B9",
+  "manager": "apt"
+ },
+ {
+  "id": "ubuntu-stacer",
+  "name": "Stacer",
+  "publisher": "Ogru 团队",
+  "category": "系统工具",
+  "size": "约 10 MB",
+  "desc": "系统优化与清理工具，集成启动项管理、资源监控与垃圾清理。",
+  "homepage": "https://github.com/oguzhaninan/Stacer",
+  "download_url": "",
+  "file_name": "",
+  "silent_args": "",
+  "winget": "stacer",
+  "keywords": [
+   "stacer"
+  ],
+  "color": "#8E44AD",
+  "manager": "apt"
+ },
+ {
+  "id": "ubuntu-baobab",
+  "name": "磁盘使用分析",
+  "publisher": "GNOME 项目",
+  "category": "系统工具",
+  "size": "约 5 MB",
+  "desc": "图形化磁盘空间分析工具，快速定位大文件与大目录。",
+  "homepage": "https://wiki.gnome.org/Apps/DiskUsageAnalyzer",
+  "download_url": "",
+  "file_name": "",
+  "silent_args": "",
+  "winget": "baobab",
+  "keywords": [
+   "baobab",
+   "gnome-disk-usage"
+  ],
+  "color": "#F39C12",
+  "manager": "apt"
+ },
+ {
+  "id": "ubuntu-cpux",
+  "name": "CPU-X",
+  "publisher": "CPU-X 项目",
+  "category": "系统工具",
+  "size": "约 5 MB",
+  "desc": "Linux 版 CPU-Z，查看 CPU、主板、内存与显卡详细信息。",
+  "homepage": "https://github.com/TheTumultuousUnicornOfDarkness/CPU-X",
+  "download_url": "",
+  "file_name": "",
+  "silent_args": "",
+  "winget": "cpu-x",
+  "keywords": [
+   "cpu-x"
+  ],
+  "color": "#E67E22",
+  "manager": "apt"
+ },
+ {
+  "id": "ubuntu-hardinfo",
+  "name": "HardInfo",
+  "publisher": "HardInfo 项目",
+  "category": "系统工具",
+  "size": "约 2 MB",
+  "desc": "图形化硬件信息与系统基准测试工具。",
+  "homepage": "https://github.com/lpereira/hardinfo",
+  "download_url": "",
+  "file_name": "",
+  "silent_args": "",
+  "winget": "hardinfo",
+  "keywords": [
+   "hardinfo"
+  ],
+  "color": "#95A5A6",
+  "manager": "apt"
+ },
+ {
+  "id": "ubuntu-lm-sensors",
+  "name": "lm-sensors",
+  "publisher": "lm-sensors 项目",
+  "category": "系统工具",
+  "size": "约 1 MB",
+  "desc": "硬件温度、风扇与电压传感器驱动套件，本程序读取传感器依赖它。",
+  "homepage": "https://github.com/lm-sensors/lm-sensors",
+  "download_url": "",
+  "file_name": "",
+  "silent_args": "",
+  "winget": "lm-sensors",
+  "keywords": [
+   "lm-sensors"
+  ],
+  "color": "#1ABC9C",
+  "manager": "apt"
+ },
+ {
+  "id": "ubuntu-smartmontools",
+  "name": "smartmontools",
+  "publisher": "smartmontools 项目",
+  "category": "系统工具",
+  "size": "约 2 MB",
+  "desc": "硬盘 S.M.A.R.T. 健康检测工具，本程序读取硬盘健康信息依赖它。",
+  "homepage": "https://www.smartmontools.org/",
+  "download_url": "",
+  "file_name": "",
+  "silent_args": "",
+  "winget": "smartmontools",
+  "keywords": [
+   "smartmontools"
+  ],
+  "color": "#34495E",
+  "manager": "apt"
+ },
+ {
+  "id": "ubuntu-git",
+  "name": "Git",
+  "publisher": "Git 项目",
+  "category": "开发工具",
+  "size": "约 30 MB",
+  "desc": "分布式版本控制系统。",
+  "homepage": "https://git-scm.com/",
+  "download_url": "",
+  "file_name": "",
+  "silent_args": "",
+  "winget": "git",
+  "keywords": [
+   "git"
+  ],
+  "color": "#F05032",
+  "manager": "apt"
+ },
+ {
+  "id": "ubuntu-vscode",
+  "name": "Visual Studio Code",
+  "publisher": "Microsoft",
+  "category": "开发工具",
+  "size": "约 350 MB",
+  "desc": "微软出品的跨平台代码编辑器，插件生态丰富。",
+  "homepage": "https://code.visualstudio.com/",
+  "download_url": "",
+  "file_name": "",
+  "silent_args": "",
+  "winget": "code",
+  "keywords": [
+   "code",
+   "visual studio code"
+  ],
+  "color": "#007ACC",
+  "manager": "snap"
+ },
+ {
+  "id": "ubuntu-vscodium",
+  "name": "VSCodium",
+  "publisher": "VSCodium 社区",
+  "category": "开发工具",
+  "size": "约 300 MB",
+  "desc": "去除微软遥测的 VS Code 开源构建版本。",
+  "homepage": "https://vscodium.com/",
+  "download_url": "",
+  "file_name": "",
+  "silent_args": "",
+  "winget": "codium",
+  "keywords": [
+   "vscodium",
+   "codium"
+  ],
+  "color": "#1E88E5",
+  "manager": "flatpak"
+ },
+ {
+  "id": "ubuntu-docker",
+  "name": "Docker",
+  "publisher": "Docker Inc.",
+  "category": "开发工具",
+  "size": "约 400 MB",
+  "desc": "容器化平台，快速构建、分发与运行应用容器。",
+  "homepage": "https://www.docker.com/",
+  "download_url": "",
+  "file_name": "",
+  "silent_args": "",
+  "winget": "docker.io",
+  "keywords": [
+   "docker.io",
+   "docker"
+  ],
+  "color": "#2496ED",
+  "manager": "apt"
+ },
+ {
+  "id": "ubuntu-postman",
+  "name": "Postman",
+  "publisher": "Postman",
+  "category": "开发工具",
+  "size": "约 350 MB",
+  "desc": "API 调试与接口测试工具，支持团队协作与自动化测试。",
+  "homepage": "https://www.postman.com/",
+  "download_url": "",
+  "file_name": "",
+  "silent_args": "",
+  "winget": "postman",
+  "keywords": [
+   "postman"
+  ],
+  "color": "#FF6C37",
+  "manager": "snap"
+ },
+ {
+  "id": "ubuntu-dbeaver",
+  "name": "DBeaver CE",
+  "publisher": "DBeaver 团队",
+  "category": "开发工具",
+  "size": "约 300 MB",
+  "desc": "通用数据库管理工具，支持 MySQL、PostgreSQL、SQLite 等。",
+  "homepage": "https://dbeaver.io/",
+  "download_url": "",
+  "file_name": "",
+  "silent_args": "",
+  "winget": "dbeaver-ce",
+  "keywords": [
+   "dbeaver-ce",
+   "dbeaver"
+  ],
+  "color": "#382923",
+  "manager": "snap"
+ },
+ {
+  "id": "ubuntu-node",
+  "name": "Node.js",
+  "publisher": "OpenJS 基金会",
+  "category": "开发工具",
+  "size": "约 120 MB",
+  "desc": "JavaScript 服务端与前端构建运行时。",
+  "homepage": "https://nodejs.org/",
+  "download_url": "",
+  "file_name": "",
+  "silent_args": "",
+  "winget": "nodejs",
+  "keywords": [
+   "nodejs",
+   "node"
+  ],
+  "color": "#5FA04E",
+  "manager": "apt"
+ },
+ {
+  "id": "ubuntu-golang",
+  "name": "Go 语言",
+  "publisher": "Go 团队",
+  "category": "开发工具",
+  "size": "约 450 MB",
+  "desc": "Google 开源的高效编译型编程语言工具链。",
+  "homepage": "https://go.dev/",
+  "download_url": "",
+  "file_name": "",
+  "silent_args": "",
+  "winget": "golang-go",
+  "keywords": [
+   "golang-go",
+   "golang"
+  ],
+  "color": "#00ADD8",
+  "manager": "apt"
+ },
+ {
+  "id": "ubuntu-neovim",
+  "name": "Neovim",
+  "publisher": "Neovim 社区",
+  "category": "开发工具",
+  "size": "约 20 MB",
+  "desc": "可扩展的 Vim 分支，终端下高性能代码编辑器。",
+  "homepage": "https://neovim.io/",
+  "download_url": "",
+  "file_name": "",
+  "silent_args": "",
+  "winget": "neovim",
+  "keywords": [
+   "neovim"
+  ],
+  "color": "#57A143",
+  "manager": "apt"
+ },
+ {
+  "id": "ubuntu-tmux",
+  "name": "tmux",
+  "publisher": "tmux 项目",
+  "category": "开发工具",
+  "size": "约 1 MB",
+  "desc": "终端复用器，可会话持久化与分屏操作。",
+  "homepage": "https://github.com/tmux/tmux",
+  "download_url": "",
+  "file_name": "",
+  "silent_args": "",
+  "winget": "tmux",
+  "keywords": [
+   "tmux"
+  ],
+  "color": "#1ABC9C",
+  "manager": "apt"
+ },
+ {
+  "id": "ubuntu-androidstudio",
+  "name": "Android Studio",
+  "publisher": "Google",
+  "category": "开发工具",
+  "size": "约 2.5 GB",
+  "desc": "Android 官方集成开发环境，内置模拟器与性能分析工具。",
+  "homepage": "https://developer.android.com/studio",
+  "download_url": "",
+  "file_name": "",
+  "silent_args": "",
+  "winget": "android-studio",
+  "keywords": [
+   "android-studio"
+  ],
+  "color": "#3DDC84",
+  "manager": "snap"
+ },
+ {
+  "id": "ubuntu-intellij",
+  "name": "IntelliJ IDEA 社区版",
+  "publisher": "JetBrains",
+  "category": "开发工具",
+  "size": "约 900 MB",
+  "desc": "JetBrains 免费开源 Java/Kotlin 集成开发环境。",
+  "homepage": "https://www.jetbrains.com/idea/",
+  "download_url": "",
+  "file_name": "",
+  "silent_args": "",
+  "winget": "intellij-idea-community",
+  "keywords": [
+   "intellij-idea-community",
+   "intellij"
+  ],
+  "color": "#FC801D",
+  "manager": "snap"
+ },
+ {
+  "id": "ubuntu-pycharm",
+  "name": "PyCharm 社区版",
+  "publisher": "JetBrains",
+  "category": "开发工具",
+  "size": "约 800 MB",
+  "desc": "JetBrains 免费 Python 集成开发环境。",
+  "homepage": "https://www.jetbrains.com/pycharm/",
+  "download_url": "",
+  "file_name": "",
+  "silent_args": "",
+  "winget": "pycharm-community",
+  "keywords": [
+   "pycharm-community",
+   "pycharm"
+  ],
+  "color": "#21D789",
+  "manager": "snap"
+ },
+ {
+  "id": "ubuntu-kubectl",
+  "name": "kubectl",
+  "publisher": "Cloud Native Computing Foundation",
+  "category": "开发工具",
+  "size": "约 50 MB",
+  "desc": "Kubernetes 命令行管理工具。",
+  "homepage": "https://kubernetes.io/",
+  "download_url": "",
+  "file_name": "",
+  "silent_args": "",
+  "winget": "kubectl",
+  "keywords": [
+   "kubectl"
+  ],
+  "color": "#326CE5",
+  "manager": "snap"
+ },
+ {
+  "id": "ubuntu-rustup",
+  "name": "Rust 工具链",
+  "publisher": "Rust 基金会",
+  "category": "开发工具",
+  "size": "约 1 GB",
+  "desc": "Rust 编译器和 Cargo 包管理器的官方安装工具。",
+  "homepage": "https://www.rust-lang.org/",
+  "download_url": "",
+  "file_name": "",
+  "silent_args": "",
+  "winget": "rustup",
+  "keywords": [
+   "rustup",
+   "rustc",
+   "cargo"
+  ],
+  "color": "#DEA584",
+  "manager": "snap"
+ }
+]

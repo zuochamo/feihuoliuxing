@@ -134,6 +134,27 @@ Z:\C软件整理\feihuoliuxing\
 --version         输出版本
 ```
 
+## 软件商店安装与备用下载源
+
+`resources\store.json` 中每款软件的安装字段：
+
+| 字段 | 说明 |
+|------|------|
+| `winget` | winget 包 ID，安装/更新时优先调用 `winget install/upgrade` |
+| `download_url` | 官方直链，winget 不可用时直接下载安装 |
+| `mirrors` | 可选，备用镜像地址数组（按顺序尝试），适合国内镜像站点 |
+| `sha256` | 可选，安装包 SHA256（小写十六进制）；配置后下载完成会校验，不一致则丢弃并换下一个源 |
+| `file_name` / `silent_args` | 本地保存的文件名与静默安装参数 |
+
+安装/更新兜底流程（`src\store.rs`）：
+
+1. 先执行 `winget install/upgrade`；成功直接结束。
+2. winget 失败时（例如官方下载地址跳转的镜像返回 403 Forbidden，退出码 `-2145844845` / `0x80190193`），自动改用备用下载源：
+   winget 清单里的安装包直链（`winget show` 解析，带官方 SHA256）→ `store.json` 的 `mirrors` → `download_url`。
+3. 下载使用浏览器 UA（部分高校镜像会拒绝 curl 默认 UA）；若某源返回的是镜像选择网页（如 `get.videolan.org`），会从网页里提取同名安装包直链继续尝试。
+4. 校验 SHA256（清单或 `sha256` 字段有值时）后静默安装；全部源都失败才报错，并附上 winget 原始错误与各下载源失败原因。
+5. 自动更新（`upgrade`）仅在 winget 属下载/网络类失败时启用兜底，且只使用 winget 清单中指向新版本的直链，不使用会锁定旧版本的 `download_url`。
+
 ## 开发者模式
 
 在“设置 → 开发者模式”中开启，或在启动时添加 `--dev` 参数临时开启。

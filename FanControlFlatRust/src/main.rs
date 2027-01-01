@@ -1,21 +1,65 @@
-#![windows_subsystem = "windows"]
+#![cfg_attr(windows, windows_subsystem = "windows")]
 
+#[cfg(windows)]
+mod bench;
+#[cfg(target_os = "linux")]
+#[path = "linux/bench.rs"]
 mod bench;
 mod config;
 mod curve;
+#[cfg(windows)]
 mod hw;
+#[cfg(target_os = "linux")]
+#[path = "linux/hw/mod.rs"]
+mod hw;
+#[cfg(windows)]
+mod junk;
+#[cfg(target_os = "linux")]
+#[path = "linux/junk.rs"]
 mod junk;
 mod model;
+#[cfg(windows)]
 mod ring0;
+#[cfg(target_os = "linux")]
+#[path = "linux/ring0.rs"]
+mod ring0;
+#[cfg(windows)]
 mod store;
+#[cfg(target_os = "linux")]
+#[path = "linux/store.rs"]
+mod store;
+#[cfg(windows)]
 mod startup;
+#[cfg(target_os = "linux")]
+#[path = "linux/startup.rs"]
+mod startup;
+#[cfg(windows)]
+mod sysinfo;
+#[cfg(target_os = "linux")]
+#[path = "linux/sysinfo.rs"]
 mod sysinfo;
 mod theme;
+#[cfg(windows)]
+mod tray;
+#[cfg(target_os = "linux")]
+#[path = "linux/tray.rs"]
 mod tray;
 mod ui;
+#[cfg(windows)]
 mod uninstall;
+#[cfg(target_os = "linux")]
+#[path = "linux/uninstall.rs"]
+mod uninstall;
+#[cfg(windows)]
+mod update;
+#[cfg(target_os = "linux")]
+#[path = "linux/update.rs"]
 mod update;
 mod wallpaper;
+#[cfg(windows)]
+mod win;
+#[cfg(target_os = "linux")]
+#[path = "linux/win.rs"]
 mod win;
 
 use eframe::egui;
@@ -36,7 +80,7 @@ fn main() {
         return;
     }
 
-    if !no_elevate && !win::is_elevated() {
+    if cfg!(windows) && !no_elevate && !win::is_elevated() {
         let exe = win::module_path();
         let params = args
             .iter()
@@ -294,18 +338,50 @@ fn build_icon() -> egui::IconData {
     }
 }
 
+#[cfg(windows)]
 #[link(name = "user32")]
 extern "system" {
     fn GetSystemMetrics(index: i32) -> i32;
 }
 
+fn screen_size() -> (f32, f32) {
+    #[cfg(windows)]
+    {
+        let (sw, sh) = unsafe { (GetSystemMetrics(0), GetSystemMetrics(1)) };
+        if sw > 0 && sh > 0 {
+            return (sw as f32, sh as f32);
+        }
+    }
+    #[cfg(target_os = "linux")]
+    {
+        // 从 DRM 读取当前显示器分辨率（如 1920x1080）。
+        if let Ok(dir) = std::fs::read_dir("/sys/class/drm") {
+            for e in dir.flatten() {
+                let name = e.file_name().to_string_lossy().to_string();
+                if !name.contains('-') || !name.starts_with("card") {
+                    continue;
+                }
+                if let Ok(text) = std::fs::read_to_string(e.path().join("modes")) {
+                    for line in text.lines() {
+                        let mut it = line.split('x');
+                        if let (Some(w), Some(h)) = (
+                            it.next().and_then(|v| v.parse::<f32>().ok()),
+                            it.next().and_then(|v| v.parse::<f32>().ok()),
+                        ) {
+                            if w >= 1024.0 && h >= 600.0 {
+                                return (w, h);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    (1920.0, 1080.0)
+}
+
 fn default_window_geometry() -> ([f32; 2], [f32; 2]) {
-    let (sw, sh) = unsafe { (GetSystemMetrics(0), GetSystemMetrics(1)) };
-    let (sw, sh) = if sw > 0 && sh > 0 {
-        (sw as f32, sh as f32)
-    } else {
-        (1920.0, 1080.0)
-    };
+    let (sw, sh) = screen_size();
     let w = (sw * 0.84).clamp(1160.0, 1680.0).min(sw - 40.0).floor();
     let h = (sh * 0.88).clamp(720.0, 980.0).min(sh - 80.0).floor();
     let x = ((sw - w) / 2.0).floor().max(0.0);

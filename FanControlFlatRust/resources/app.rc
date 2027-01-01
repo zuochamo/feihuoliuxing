@@ -1,8 +1,8 @@
 1 ICON "app.ico"
 
 1 VERSIONINFO
-FILEVERSION     0,2,6,0
-PRODUCTVERSION  0,2,6,0
+FILEVERSION     0,2,7,0
+PRODUCTVERSION  0,2,7,0
 FILEFLAGSMASK   0x3F
 FILEFLAGS       0x0
 FILEOS          0x40004
@@ -14,11 +14,11 @@ BEGIN
     BLOCK "040904B0"
     BEGIN
       VALUE "FileDescription",  "飞火流星"
-      VALUE "FileVersion",      "0.2.06"
+      VALUE "FileVersion",      "0.2.07"
       VALUE "InternalName",     "FeiHuoLiuXing"
       VALUE "OriginalFilename", "飞火流星.exe"
       VALUE "ProductName",      "飞火流星"
-      VALUE "ProductVersion",   "0.2.06"
+      VALUE "ProductVersion",   "0.2.07"
     END
   END
   BLOCK "VarFileInfo"

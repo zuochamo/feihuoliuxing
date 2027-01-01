@@ -131,6 +131,12 @@ pub struct App {
     store_updates_checked: bool,
     store_update_supported: bool,
     store_update_gen: u64,
+    /// 批量「全部更新」时等待更新的软件 id 队列。
+    store_update_queue: Vec<String>,
+    /// 本轮批量更新的软件总数（0 表示当前没有批量任务）。
+    store_update_total: usize,
+    /// 本轮批量更新失败的提示信息。
+    store_update_failed: Vec<String>,
     startup_list: Option<Vec<startup::StartupItem>>,
     startup_notice: Option<(String, bool)>,
     startup_confirm: Option<startup::StartupItem>,
@@ -184,13 +190,38 @@ fn default_junk_selection() -> [bool; 5] {
 fn setup_fonts(ctx: &egui::Context) {
     let mut fonts = FontDefinitions::default();
     let mut regular_loaded = false;
-    for path in [
+    let mut regular_candidates: Vec<&str> = vec![
         "C:\\Windows\\Fonts\\msyh.ttc",
         "C:\\Windows\\Fonts\\msyh.ttf",
         "C:\\Windows\\Fonts\\simhei.ttf",
         "C:\\Windows\\Fonts\\simsun.ttc",
         "C:\\Windows\\Fonts\\Deng.ttf",
-    ] {
+    ];
+    let mut bold_candidates: Vec<&str> = vec![
+        "C:\\Windows\\Fonts\\msyhbd.ttc",
+        "C:\\Windows\\Fonts\\msyhbd.ttf",
+        "C:\\Windows\\Fonts\\simhei.ttf",
+    ];
+    #[cfg(target_os = "linux")]
+    {
+        let linux_regular = [
+            "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
+            "/usr/share/fonts/noto-cjk/NotoSansCJK-Regular.ttc",
+            "/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc",
+            "/usr/share/fonts/truetype/wqy/wqy-microhei.ttc",
+            "/usr/share/fonts/truetype/droid/DroidSansFallbackFull.ttf",
+            "/usr/share/fonts/opentype/noto/NotoSerifCJK-Regular.ttc",
+        ];
+        let linux_bold = [
+            "/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc",
+            "/usr/share/fonts/noto-cjk/NotoSansCJK-Bold.ttc",
+            "/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc",
+            "/usr/share/fonts/truetype/droid/DroidSansFallbackFull.ttf",
+        ];
+        regular_candidates.extend(linux_regular);
+        bold_candidates.extend(linux_bold);
+    }
+    for path in regular_candidates {
         if let Ok(bytes) = std::fs::read(path) {
             fonts
                 .font_data
@@ -210,11 +241,7 @@ fn setup_fonts(ctx: &egui::Context) {
         }
     }
     let mut bold_list: Vec<String> = Vec::new();
-    for path in [
-        "C:\\Windows\\Fonts\\msyhbd.ttc",
-        "C:\\Windows\\Fonts\\msyhbd.ttf",
-        "C:\\Windows\\Fonts\\simhei.ttf",
-    ] {
+    for path in bold_candidates {
         if let Ok(bytes) = std::fs::read(path) {
             fonts
                 .font_data
@@ -338,6 +365,9 @@ impl App {
             store_updates_checked: false,
             store_update_supported: true,
             store_update_gen: 0,
+            store_update_queue: Vec::new(),
+            store_update_total: 0,
+            store_update_failed: Vec::new(),
             startup_list: None,
             startup_notice: None,
             startup_confirm: None,
@@ -611,7 +641,7 @@ impl App {
             return format!("异常：{}", err);
         }
         if !self.is_elevated() && snap.controls.is_empty() {
-            return "受限（未加载内核驱动）".to_string();
+            return if cfg!(windows) { "受限（未加载内核驱动）".to_string() } else { "受限（非 root 权限）".to_string() };
         }
         if !snap.temps.is_empty() || !snap.controls.is_empty() {
             return "正常".to_string();
@@ -954,9 +984,9 @@ impl App {
             if let Some(err) = &s.error {
                 Some(format!("硬件访问异常：{}", err))
             } else if !elevated {
-                Some("未以管理员身份运行：无法加载内核驱动，CPU 温度与主板风扇控制不可用。请以管理员身份重新启动。".to_string())
+                Some(if cfg!(windows) { "未以管理员身份运行：无法加载内核驱动，CPU 温度与主板风扇控制不可用。请以管理员身份重新启动。" } else { "未以 root 权限运行：部分温度与风扇传感器需要 root 权限才能读取，请使用 sudo 重新启动。" }.to_string())
             } else if s.temps.iter().all(|t| t.value.is_none()) && s.controls.is_empty() {
-                Some("未检测到可用传感器：请确认主板 Super I/O 受支持，或尝试以管理员身份运行。".to_string())
+                Some(if cfg!(windows) { "未检测到可用传感器：请确认主板 Super I/O 受支持，或尝试以管理员身份运行。" } else { "未检测到可用传感器：请确认内核已加载 hwmon 驱动（如 nct6775 / coretemp / k10temp），并尝试以 root 权限运行。" }.to_string())
             } else {
                 None
             }
@@ -1083,7 +1113,7 @@ impl App {
                     ui.add_space(6.0);
                     ui.add(
                         egui::Label::new(
-                            RichText::new("请确认已以管理员身份运行，且主板 Super I/O（如 Nuvoton NCT6793D / NCT6798D）受支持。")
+                            RichText::new(if cfg!(windows) { "请确认已以管理员身份运行，且主板 Super I/O（如 Nuvoton NCT6793D / NCT6798D）受支持。" } else { "Linux 版当前仅展示 hwmon 传感器读数，暂不支持写入 PWM 调速；如需查看主板风扇转速，请确认已加载 nct6775 / it87 等内核驱动并以 root 运行。" })
                                 .font(reg(12.0))
                                 .color(p.text_secondary),
                         )
@@ -2020,19 +2050,73 @@ impl App {
             self.store_installing = None;
             self.store_task_text = None;
             self.store_task_progress = None;
-            self.store_notice = Some((message, ok));
+            self.store_notice = Some((message.clone(), ok));
+            if !ok && self.store_update_total > 0 {
+                self.store_update_failed.push(message);
+            }
+            let batch_active = self.store_update_total > 0;
             if ok {
                 self.store_installed = None;
                 self.sw_list = None;
+                if !batch_active {
+                    self.store_updates.clear();
+                    // 递增代次，使仍在进行中的旧检查结果被丢弃，避免回填过期版本信息。
+                    self.store_update_gen = self.store_update_gen.wrapping_add(1);
+                    self.store_updates_checked = false;
+                }
+                self.start_installed_scan();
+            }
+            // 批量更新：接着处理队列里的下一款软件。
+            if let Some(next) = self.store_update_queue.pop() {
+                let _ = self.start_store_upgrade(&next);
+            } else if batch_active {
+                let total = self.store_update_total;
+                let failed = self.store_update_failed.len();
+                let succeeded = total.saturating_sub(failed);
+                let summary = if failed == 0 {
+                    (format!("全部更新完成：{} 款软件已升级到最新版本", succeeded), true)
+                } else {
+                    (
+                        format!(
+                            "批量更新结束：成功 {} 款，失败 {} 款（{}）",
+                            succeeded,
+                            failed,
+                            self.store_update_failed.join("；")
+                        ),
+                        false,
+                    )
+                };
+                self.store_update_total = 0;
+                self.store_update_failed.clear();
+                self.store_update_queue.clear();
                 self.store_updates.clear();
-                // 递增代次，使仍在进行中的旧检查结果被丢弃，避免回填过期版本信息。
                 self.store_update_gen = self.store_update_gen.wrapping_add(1);
                 self.store_updates_checked = false;
                 self.start_installed_scan();
+                self.store_notice = Some(summary);
             }
             ctx.request_repaint();
         } else if self.store_rx.is_some() {
             ctx.request_repaint_after(Duration::from_millis(120));
+        }
+    }
+
+    /// 通过 winget / 包管理器启动单款软件的更新（调用方需保证当前没有进行中的任务）。
+    fn start_store_upgrade(&mut self, id: &str) -> bool {
+        if self.store_rx.is_some() {
+            return false;
+        }
+        if let Some(app) = self.store_apps.iter().find(|a| a.id == id).cloned() {
+            let (tx, rx) = std::sync::mpsc::channel();
+            self.store_rx = Some(rx);
+            self.store_installing = Some(app.id.clone());
+            self.store_task_text = Some(format!("正在准备更新 {}…", app.name));
+            self.store_task_progress = None;
+            self.store_notice = None;
+            store::upgrade(app, tx);
+            true
+        } else {
+            false
         }
     }
 
@@ -2081,7 +2165,7 @@ impl App {
                         let n = self.count_store_updates();
                         if n > 0 {
                             self.store_notice = Some((
-                                format!("发现 {} 款已安装软件有新版本，可直接点击「更新」升级", n),
+                                format!("发现 {} 款已安装软件有新版本，已在下方「待更新软件」中列出，可逐个更新或点击「全部更新」", n),
                                 true,
                             ));
                         }
@@ -2118,6 +2202,7 @@ impl App {
         if self.store_installed.is_some()
             && !self.store_updates_checked
             && self.store_update_rx.is_none()
+            && self.store_update_total == 0
         {
             self.start_store_update_check();
         }
@@ -2163,7 +2248,7 @@ impl App {
         self.render_header(
             ui,
             "软件商店",
-            "精选软件与热门 AI 智能体 · 一键安装 · 自动识别已安装状态与版本更新",
+            &store::catalog_subtitle(),
             &count_text,
         );
         ui.add_space(14.0);
@@ -2171,6 +2256,8 @@ impl App {
         let busy = self.store_rx.is_some();
         let mut refresh = false;
         let mut check_updates = false;
+        let mut update_id: Option<String> = None;
+        let mut update_all = false;
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing = Vec2::new(10.0, 0.0);
             Frame::new()
@@ -2297,6 +2384,106 @@ impl App {
             ui.add_space(10.0);
         }
 
+        // 待更新软件列表：把所有已安装且有新版本的软件汇总到一处，支持逐个或全部更新。
+        if !app_updates.is_empty() {
+            let update_list: Vec<(store::StoreApp, store::UpgradeInfo)> = self
+                .store_apps
+                .iter()
+                .filter_map(|a| app_updates.get(&a.id).map(|u| (a.clone(), u.clone())))
+                .collect();
+            let n = update_list.len();
+            let installing_id = self.store_installing.clone();
+            let batch_left = if self.store_update_total > 0 {
+                self.store_update_queue.len() + 1
+            } else {
+                0
+            };
+            settings_card(ui, &p, |ui| {
+                ui.set_width(ui.available_width());
+                ui.horizontal(|ui| {
+                    ui.label(RichText::new("待更新软件").font(bold(13.5)).color(p.text));
+                    ui.add_space(4.0);
+                    ui.label(
+                        RichText::new(format!("共 {} 项", n))
+                            .font(reg(11.5))
+                            .color(p.text_muted),
+                    );
+                    if batch_left > 0 {
+                        ui.add_space(6.0);
+                        ui.add(egui::Spinner::new().size(12.0).color(p.accent));
+                        ui.label(
+                            RichText::new(format!("批量更新中，剩余 {} 项", batch_left))
+                                .font(reg(11.5))
+                                .color(p.accent),
+                        );
+                    }
+                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                        if solid_button_enabled(ui, "全部更新", p.accent, &p, !busy).clicked() {
+                            update_all = true;
+                        }
+                    });
+                });
+                ui.add_space(8.0);
+                for (i, (app, up)) in update_list.iter().enumerate() {
+                    if i > 0 {
+                        ui.add_space(6.0);
+                    }
+                    let is_busy = installing_id.as_deref() == Some(app.id.as_str());
+                    ui.horizontal(|ui| {
+                        ui.spacing_mut().item_spacing = Vec2::new(10.0, 0.0);
+                        let (irect, _) =
+                            ui.allocate_exact_size(Vec2::new(28.0, 28.0), Sense::hover());
+                        let col = parse_hex_color(&app.color).unwrap_or(p.accent);
+                        let painter = ui.painter();
+                        painter.rect_filled(irect, CornerRadius::same(6), col);
+                        let initial = app
+                            .name
+                            .chars()
+                            .next()
+                            .map(|c| c.to_uppercase().to_string())
+                            .unwrap_or_default();
+                        painter.text(
+                            irect.center(),
+                            Align2::CENTER_CENTER,
+                            initial,
+                            bold(13.0),
+                            Color32::WHITE,
+                        );
+                        ui.vertical(|ui| {
+                            ui.spacing_mut().item_spacing = Vec2::new(0.0, 2.0);
+                            ui.label(
+                                RichText::new(&app.name).font(bold(12.5)).color(p.text),
+                            );
+                            ui.label(
+                                RichText::new(format!("{} · {}", app.publisher, app.category))
+                                    .font(reg(10.5))
+                                    .color(p.text_muted),
+                            );
+                        });
+                        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                            if is_busy {
+                                ui.add(egui::Spinner::new().size(12.0).color(p.accent));
+                                ui.label(
+                                    RichText::new("更新中…").font(reg(11.5)).color(p.accent),
+                                );
+                            } else if solid_button_enabled(ui, "更新", p.accent, &p, !busy)
+                                .clicked()
+                            {
+                                update_id = Some(app.id.clone());
+                            }
+                            ui.add_space(6.0);
+                            ui.label(
+                                RichText::new(format!("{} → {}", up.current, up.available))
+                                    .font(reg(11.5))
+                                    .color(p.accent),
+                            );
+                        });
+                    });
+                }
+            });
+            ui.add_space(10.0);
+        }
+
         let query = self.store_search.trim().to_lowercase();
         let cat_name = cats[self.store_cat];
         let filtered: Vec<store::StoreApp> = self
@@ -2313,7 +2500,6 @@ impl App {
             .cloned()
             .collect();
         let mut install_id: Option<String> = None;
-        let mut update_id: Option<String> = None;
         let mut homepage_url: Option<String> = None;
         let mut manage_id: Option<String> = None;
 
@@ -2543,17 +2729,27 @@ impl App {
                 }
             }
         }
-        if let Some(id) = update_id {
-            if !busy {
-                if let Some(app) = self.store_apps.iter().find(|a| a.id == id).cloned() {
-                    let (tx, rx) = std::sync::mpsc::channel();
-                    self.store_rx = Some(rx);
-                    self.store_installing = Some(app.id.clone());
-                    self.store_task_text = Some(format!("正在准备更新 {}…", app.name));
-                    self.store_task_progress = None;
-                    self.store_notice = None;
-                    store::upgrade(app, tx);
+        if update_all && !busy {
+            let mut ids: Vec<String> = self
+                .store_apps
+                .iter()
+                .filter(|a| app_updates.contains_key(&a.id))
+                .map(|a| a.id.clone())
+                .collect();
+            if !ids.is_empty() {
+                // 队列用 pop() 从尾部取出，因此先反转以保持商店中的显示顺序。
+                ids.reverse();
+                self.store_update_total = ids.len();
+                self.store_update_failed.clear();
+                self.store_update_queue = ids;
+                if let Some(next) = self.store_update_queue.pop() {
+                    self.start_store_upgrade(&next);
                 }
+            }
+        }
+        if let Some(id) = update_id {
+            if !busy && self.store_update_total == 0 {
+                self.start_store_upgrade(&id);
             }
         }
     }
@@ -2794,11 +2990,25 @@ impl App {
             }
             SwTask::Clean(out) => {
                 let mut msg = format!("已清理 {} 项", out.removed);
+                if !out.pending_reboot.is_empty() {
+                    msg.push_str(&format!(
+                        "，{} 项仍被占用已安排在重启后自动删除",
+                        out.pending_reboot.len()
+                    ));
+                }
                 if !out.failed.is_empty() {
                     msg.push_str(&format!("，失败 {} 项", out.failed.len()));
                 }
                 if let Some(dir) = &out.backup_dir {
                     msg.push_str(&format!("，注册表已备份到：{}", dir));
+                }
+                if !out.pending_reboot.is_empty() {
+                    let detail: Vec<String> = out.pending_reboot.iter().take(3).cloned().collect();
+                    msg.push_str("。重启后自动删除：");
+                    msg.push_str(&detail.join("；"));
+                    if out.pending_reboot.len() > 3 {
+                        msg.push_str(&format!(" 等 {} 项", out.pending_reboot.len()));
+                    }
                 }
                 if !out.failed.is_empty() {
                     let detail: Vec<String> = out
@@ -3680,7 +3890,7 @@ impl App {
                     ("安装日期", if app.install_date.is_empty() { "—".to_string() } else { app.install_date.clone() }),
                     ("占用空间", size),
                     ("卸载命令", cmd_display),
-                    ("注册表位置", app.reg_path.clone()),
+                    (if cfg!(windows) { "注册表位置" } else { "软件包来源" }, app.reg_path.clone()),
                 ];
                 info_rows(ui, &p, &rows);
             });
@@ -5586,6 +5796,7 @@ impl App {
 
 impl eframe::App for App {
     fn update(&mut self, ctx: &egui::Context, frame: &mut eframe::Frame) {
+        #[cfg(windows)]
         if let Some(t) = &mut self.tray {
             if let Ok(wh) = frame.window_handle() {
                 if let RawWindowHandle::Win32(w) = wh.as_raw() {
@@ -5593,6 +5804,8 @@ impl eframe::App for App {
                 }
             }
         }
+        #[cfg(not(windows))]
+        let _ = &frame;
         let tray_events = self.tray.as_ref().map(|t| t.poll()).unwrap_or_default();
         for ev in tray_events {
             match ev {
